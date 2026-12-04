@@ -1,6 +1,6 @@
 [project]
 name = "llm-gateway-template"
-version = "0.1.0"
+version = "2026.12.4"
 description = "A small LLM gateway to start from."
 requires-python = ">=3.12"
 readme = "README.md"
