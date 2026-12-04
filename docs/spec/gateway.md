@@ -60,6 +60,7 @@ key_env = "EXAMPLE_APP_GATEWAY_KEY"
 [[routes]]
 model = "default"
 cache = true        # answers on this route are cached; false when left out
+timeout_seconds = 60  # how long each target has to answer
 targets = [
   { provider = "openrouter", upstream_model = "first-choice-model-id" },
   { provider = "openrouter", upstream_model = "second-choice-model-id" },
@@ -113,6 +114,7 @@ class Route:
     model: str  # the name a caller sends
     targets: tuple[Target, ...]
     cache: bool
+    timeout_seconds: float  # how long each target has to answer
 
 
 class ChatAnswer:
@@ -175,13 +177,14 @@ class Clock(Protocol):
 | Swap point | Built implementation | Where it is |
 |---|---|---|
 | `Provider` | One adapter for the OpenAI chat format over `httpx`, with a base URL from the settings | `llm_gateway/openai_chat_provider.py` |
-| `CallerDirectory` | Keys read from the environment at startup, compared in constant time | Not built yet |
+| `CallerDirectory` | Keys read from the environment at startup, compared in constant time | `llm_gateway/environment_key_caller_directory.py` |
 | `RateLimiter` | A token bucket per caller, in memory | `llm_gateway/token_bucket_rate_limiter.py` |
 | `ResponseCache` | A dictionary with a time to live, in memory | `llm_gateway/in_memory_response_cache.py` |
-| `UsageRecorder` | One JSON line per record through Python's logger | Not built yet |
-| `Clock` | The machine's monotonic clock | Not built yet |
+| `UsageRecorder` | One JSON line per record through Python's logger | `llm_gateway/json_log_usage_recorder.py` |
+| `Clock` | The machine's monotonic clock | `llm_gateway/monotonic_clock.py` |
 
-Update the last column in the change that builds an implementation.
+Update the last column in the change that builds an implementation. The wiring function
+is `build_gateway_parts` in `llm_gateway/gateway_wiring.py`.
 
 The request handler calls `put` on the cache and `record` on the usage recorder before it
 returns the response, and waits only for each call to return. Both built implementations
@@ -228,6 +231,12 @@ an unknown key is refused before the body is checked.
   one of the gateway's own ends the call too, because it is a fault in the adapter and
   not a provider failure. When the last target fails, the caller gets that target's
   error.
+- Time limit. Each route has a `timeout_seconds`. The request handler gives each target
+  that long to answer, and a target that takes longer counts as timed out. The limit
+  covers the whole answer, because nothing is streamed. On a route with several targets
+  a call can take as long as the limit times the number of targets. The handler sets
+  the limit, so it holds for any implementation of `Provider`, and the `httpx` client
+  the wiring builds has no time limit of its own.
 - Reading a reply. The adapter reads the first choice's text and `finish_reason`, and
   the token counts in `usage`. A reply that is not JSON, or in which one of these is
   missing or of the wrong kind, is a reply the adapter cannot read: no text content, a
@@ -248,7 +257,9 @@ an unknown key is refused before the body is checked.
   a body the gateway refuses is recorded with the outcome `invalid_request`. A request
   with a missing or unknown key writes none, because it has no caller to record. A record
   never holds message content. If the recorder fails, the failure is logged and the
-  caller still gets the response.
+  caller still gets the response. The built recorder logs each record as one JSON line
+  on the logger `llm_gateway.usage`, and an app built by `create_app_from_environment`
+  prints those lines to standard output.
 
 ## Errors
 
@@ -309,3 +320,5 @@ no network.
     in rule 9, and a successful response carries `X-Gateway-Cache` with `hit` or `miss`.
 18. `GET /healthz` without a key gets 200, and writes no usage record.
 19. When the cache fails, the caller still gets the answer from a provider.
+20. A target that does not answer within its route's `timeout_seconds` counts as timed
+    out: the next target is called, and when it is the last target the caller gets 504.

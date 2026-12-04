@@ -156,6 +156,7 @@ def _read_route(entry: Mapping[str, Any], where: str) -> Route:
             for number, target in enumerate(targets, start=1)
         ),
         cache=cache,
+        timeout_seconds=_positive_number(entry, "timeout_seconds", where),
     )
 
 

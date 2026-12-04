@@ -306,3 +306,51 @@ async def test_when_the_usage_recorder_fails_the_caller_still_gets_the_refusal()
         await handle_chat_request(
             gateway.parts, KNOWN_KEY, chat_body(model="no-such-model"), "use"
         )
+
+
+async def test_a_target_that_is_over_the_routes_time_limit_falls_back_to_the_next() -> (
+    None
+):
+    gateway = MadeUpGateway(
+        provider=MadeUpProvider(answers_after_seconds=5.0),
+        later_providers=(MadeUpProvider(),),
+        timeout_seconds=0.01,
+    )
+
+    answer = await handle_chat_request(gateway.parts, KNOWN_KEY, chat_body(), "use")
+
+    assert answer.result.content == f"model-b answers {PRIVATE_TEXT}"
+    [record] = gateway.usage.records
+    assert (record.outcome, record.upstream_model, record.targets_tried) == (
+        "ok",
+        "model-b",
+        2,
+    )
+
+
+async def test_when_the_last_target_is_over_the_time_limit_the_call_is_a_timeout() -> (
+    None
+):
+    gateway = MadeUpGateway(
+        provider=MadeUpProvider(answers_after_seconds=5.0), timeout_seconds=0.01
+    )
+
+    with pytest.raises(ProviderTimeoutError):
+        await handle_chat_request(gateway.parts, KNOWN_KEY, chat_body(), "use")
+
+    assert [record.outcome for record in gateway.usage.records] == ["failed"]
+
+
+async def test_a_timeout_error_a_provider_raises_is_not_taken_for_the_time_limit() -> (
+    None
+):
+    gateway = MadeUpGateway(
+        provider=MadeUpProvider(fails_with=TimeoutError("a fault in the adapter")),
+        later_providers=(MadeUpProvider(),),
+    )
+
+    with pytest.raises(TimeoutError) as raised:
+        await handle_chat_request(gateway.parts, KNOWN_KEY, chat_body(), "use")
+
+    assert not isinstance(raised.value, ProviderTimeoutError)
+    assert gateway.later_providers[0].calls == []

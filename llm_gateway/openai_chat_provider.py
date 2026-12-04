@@ -21,8 +21,8 @@ FINISH_REASONS = ("stop", "length", "content_filter")
 class OpenAiChatProvider:
     """Sends a chat request to one provider's `/chat/completions` and reads the reply.
 
-    The time limit of a call is the one set on `http_client`. Not handled: retries of
-    the same provider. One call is one request.
+    The request handler sets the time limit of a call, so the adapter sets none of its
+    own. Not handled: retries of the same provider. One call is one request.
     """
 
     base_url: str

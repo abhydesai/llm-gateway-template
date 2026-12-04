@@ -22,16 +22,17 @@ what it leaves out and where each would attach.
 
 ## What is built
 
-The checks, the hooks and the CI workflow are set up. The types, the errors, the
-swap points, the loading of the settings file, the token bucket rate limiter and the
+The checks, the hooks and the CI workflow are set up. The types, the errors, the swap
+points, the loading of the settings file, the token bucket rate limiter and the
 in-memory cache are built. The request handler takes every step of the path below: it
 finds the caller, checks the body, applies the rate limit, looks up the route, uses the
 cache, calls the targets in order until one answers and writes the usage record. The app
-that serves the handler over HTTP is built, with both endpoints and the error bodies, and
-so is the provider adapter for the OpenAI chat format. The caller directory, the usage
-recorder, the clock and the wiring from a settings file are not built, so the gateway
-cannot be started yet. This file describes
-the app as designed. Update this section in the change that builds a part.
+that serves the handler over HTTP is built, with both endpoints and the error bodies,
+and so is the provider adapter for the OpenAI chat format. The caller directory, the
+usage recorder, the clock and the wiring that builds the app from a settings file are
+built. The command that starts the server and the example settings file are not written
+yet. This file describes the app as designed. Update this section in the change that
+builds a part.
 
 ## How it works
 
@@ -50,8 +51,9 @@ One request to `POST /v1/chat/completions` takes this path:
 5. Cache. If the route has the cache turned on, the request is looked up in the cache. A
    hit is returned without calling a provider. A request can skip the cache with a
    `Cache-Control` header.
-6. Providers. The first target is called. If the provider fails, the next target gets
-   one attempt, and so on to the end of the list. A request the provider refuses as
+6. Providers. The first target is called. If the provider fails, or does not answer
+   within the route's time limit, the next target gets one attempt, and so on to the end
+   of the list. A request the provider refuses as
    invalid is not sent to the next target.
 7. An answer from the first target is stored in the cache, if the route has the cache
    turned on and the request did not send `Cache-Control: no-store`.

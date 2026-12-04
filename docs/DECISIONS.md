@@ -205,3 +205,12 @@ built.
 - Rejected or not built: recording a missing `usage` as 0 tokens and passing an unknown
   `finish_reason` on as `stop`. A server that never sends `usage` needs a change to the
   adapter.
+
+### 2026-12-04: the time limit of a provider call is set per route and covers the whole answer
+
+- Why: how long an answer takes depends on the kind of work, and a route stands for a
+  kind of work, so a route for quick answers can have a short limit and one for long
+  answers a long one. Nothing is streamed, so there is no first token to time. The
+  request handler sets the limit, so it holds for any provider adapter.
+- Rejected or not built: a limit per provider, a limit per caller, and one fixed limit
+  in the wiring function.
