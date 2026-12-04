@@ -106,6 +106,38 @@ def test_a_target_that_names_an_unknown_provider_stops_the_start_with_the_route_
     assert "missing-provider" in str(stopped.value)
 
 
+def test_a_route_that_repeats_a_target_stops_the_start_with_the_route_named(
+    tmp_path: Path,
+) -> None:
+    repeated = USABLE_SETTINGS.replace(
+        '{ provider = "second-provider", upstream_model = "model-b" }',
+        '{ provider = "first-provider", upstream_model = "model-a" }',
+    )
+
+    with pytest.raises(SettingsError) as stopped:
+        load_gateway_config(write_settings(tmp_path, repeated), USABLE_ENVIRONMENT)
+
+    assert 'routes "default"' in str(stopped.value)
+    assert "first-provider" in str(stopped.value)
+    assert "model-a" in str(stopped.value)
+
+
+def test_one_provider_with_two_models_in_a_route_is_not_a_repeated_target(
+    tmp_path: Path,
+) -> None:
+    two_models = USABLE_SETTINGS.replace(
+        '{ provider = "second-provider", upstream_model = "model-b" }',
+        '{ provider = "first-provider", upstream_model = "model-b" }',
+    )
+
+    config = load_gateway_config(write_settings(tmp_path, two_models), USABLE_ENVIRONMENT)
+
+    assert config.routes[0].targets == (
+        Target("first-provider", "model-a"),
+        Target("first-provider", "model-b"),
+    )
+
+
 @pytest.mark.parametrize(
     ("unique", "repeated", "section"),
     [

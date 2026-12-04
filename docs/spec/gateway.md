@@ -62,9 +62,9 @@ targets = [
 
 The gateway does not start with a settings file it cannot use: a file that is not valid
 TOML, a missing field, a value of the wrong kind, a number that is not above zero, a
-route with no targets, a target that names an unknown provider, a repeated name, a
-missing or empty environment variable, or two callers with the same key. The error names
-the entry.
+route with no targets, a route that repeats a target, a target that names an unknown
+provider, a repeated name, a missing or empty environment variable, or two callers with
+the same key. The error names the entry.
 
 ## Types
 
@@ -175,6 +175,11 @@ class Clock(Protocol):
 | `UsageRecorder` | One JSON line per record through Python's logger |
 | `Clock` | The machine's monotonic clock |
 
+The request handler calls `put` on the cache and `record` on the usage recorder before it
+returns the response, and waits only for each call to return. Both built implementations
+return at once. An implementation whose write is slow can return at once too, and finish
+the write in the background.
+
 The tests use a made-up provider whose answer is fixed by its input and which can be told
 to fail, and a clock a test can set.
 
@@ -211,8 +216,10 @@ an unknown key is refused before the body is checked.
   failure, a 429, a 5xx, a 401, 403 or 404 from the provider, or a reply the adapter
   cannot read. A 404 moves on because the next target names another model, which the
   provider may have. A request the provider refuses as invalid (400, 413 or 422) ends
-  the call, because the next target would get the same request. When the last target
-  fails, the caller gets that target's error.
+  the call, because the next target would get the same request. An error that is not
+  one of the gateway's own ends the call too, because it is a fault in the adapter and
+  not a provider failure. When the last target fails, the caller gets that target's
+  error.
 - Cache. The route decides whether its requests are cached, with `cache` in the settings.
   On a route with the cache on, a request is looked up unless it sent
   `Cache-Control: no-cache` or `no-store`, and its answer is stored unless it sent
@@ -221,6 +228,8 @@ an unknown key is refused before the body is checked.
   as JSON with sorted keys.
   An answer from a later target is returned and not stored, so a cached answer always
   comes from the first target. An entry is not returned once its time to live has passed.
+  If the cache fails, the failure is logged, a failed lookup counts as a miss, a failed
+  store is skipped, and the caller still gets the response.
 - Usage. The key is checked before the body. Every request with a known key ends in
   exactly one record, also when a provider raises an error the gateway does not know, and
   a body the gateway refuses is recorded with the outcome `invalid_request`. A request
@@ -281,3 +290,4 @@ no network.
 17. Through the app, a `Cache-Control` header of `no-cache` or `no-store` has the effect
     in rule 9, and a successful response carries `X-Gateway-Cache` with `hit` or `miss`.
 18. `GET /healthz` without a key gets 200, and writes no usage record.
+19. When the cache fails, the caller still gets the answer from a provider.

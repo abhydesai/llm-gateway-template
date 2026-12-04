@@ -1,5 +1,6 @@
-"""Made-up implementations of every swap point, for tests of the request handler."""
+"""Made-up swap points and a made-up request body, for tests of the request handler."""
 
+import json
 from dataclasses import dataclass, field
 
 from llm_gateway.gateway_types import (
@@ -14,6 +15,13 @@ from llm_gateway.gateway_types import (
 from llm_gateway.swap_points import GatewayParts
 
 KNOWN_KEY = "key-of-app-one"
+OTHER_KNOWN_KEY = "key-of-app-two"
+PRIVATE_TEXT = "the-text-only-the-caller-wrote"
+
+
+def chat_body(**fields: object) -> bytes:
+    body = {"model": "default", "messages": [{"role": "user", "content": PRIVATE_TEXT}]}
+    return json.dumps(body | fields).encode()
 
 
 @dataclass
@@ -46,23 +54,32 @@ class MadeUpCallers:
 
 @dataclass
 class RecordingRateLimiter:
+    allows: bool = True
     asked_for: list[str] = field(default_factory=list)
 
     async def allow(self, caller_name: str) -> bool:
         self.asked_for.append(caller_name)
-        return True
+        return self.allows
 
 
 @dataclass
-class RecordingCache:
-    keys_seen: list[str] = field(default_factory=list)
+class MadeUpCache:
+    """Keeps every answer it is given, with no time to live, or fails when told to."""
+
+    fails: bool = False
+    stored: dict[str, ChatResult] = field(default_factory=dict)
+    keys_looked_up: list[str] = field(default_factory=list)
 
     async def get(self, key: str) -> ChatResult | None:
-        self.keys_seen.append(key)
-        return None
+        self.keys_looked_up.append(key)
+        if self.fails:
+            raise RuntimeError("the made-up cache was told to fail on a lookup")
+        return self.stored.get(key)
 
     async def put(self, key: str, result: ChatResult) -> None:
-        self.keys_seen.append(key)
+        if self.fails:
+            raise RuntimeError("the made-up cache was told to fail on a store")
+        self.stored[key] = result
 
 
 @dataclass
@@ -86,23 +103,41 @@ class SettableClock:
 
 @dataclass
 class MadeUpGateway:
-    """The handler's parts, with each made-up part kept for a test to read."""
+    """The handler's parts, with each made-up part kept for a test to read.
+
+    The route "default" has one target per provider: `provider` with "model-a", then
+    each of `later_providers` in order with "model-b", "model-c" and so on. The route
+    "other-name" has the same targets. `routes_cache` turns the cache on for both.
+    """
 
     provider: MadeUpProvider = field(default_factory=MadeUpProvider)
+    later_providers: tuple[MadeUpProvider, ...] = ()
     rate_limiter: RecordingRateLimiter = field(default_factory=RecordingRateLimiter)
-    cache: RecordingCache = field(default_factory=RecordingCache)
+    cache: MadeUpCache = field(default_factory=MadeUpCache)
+    routes_cache: bool = False
     usage: RecordingUsage = field(default_factory=RecordingUsage)
     clock: SettableClock = field(default_factory=SettableClock)
 
     @property
     def parts(self) -> GatewayParts:
-        route = Route(
-            model="default", targets=(Target("made-up-provider", "model-a"),), cache=False
+        providers = {"made-up-provider": self.provider} | {
+            f"later-provider-{number}": provider
+            for number, provider in enumerate(self.later_providers, start=1)
+        }
+        targets = tuple(
+            Target(name, f"model-{letter}")
+            for name, letter in zip(providers, "abcdefgh", strict=False)
         )
+        routes = [
+            Route(model=model, targets=targets, cache=self.routes_cache)
+            for model in ("default", "other-name")
+        ]
         return GatewayParts(
-            routes={route.model: route},
-            providers={"made-up-provider": self.provider},
-            callers=MadeUpCallers({KNOWN_KEY: Caller("app-one")}),
+            routes={route.model: route for route in routes},
+            providers=providers,
+            callers=MadeUpCallers(
+                {KNOWN_KEY: Caller("app-one"), OTHER_KNOWN_KEY: Caller("app-two")}
+            ),
             rate_limiter=self.rate_limiter,
             cache=self.cache,
             usage=self.usage,

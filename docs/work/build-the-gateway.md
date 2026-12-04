@@ -22,9 +22,9 @@ Each step ends with `npm run check` passing.
       the settings.
 - [x] 3. The request handler with made-up parts: callers, the body check, route, one
       provider call, usage record. Proof: rules 1, 2, 10, 11, 13, 14 and 16.
-- [ ] 4. Fallback. Proof: rules 5, 6 and 7.
-- [ ] 5. The rate limiter. Proof: rules 3 and 4.
-- [ ] 6. The cache. Proof: rules 8 and 9.
+- [x] 4. Fallback. Proof: rules 5, 6 and 7.
+- [x] 5. The rate limiter. Proof: rules 3 and 4.
+- [x] 6. The cache. Proof: rules 8, 9 and 19.
 - [ ] 7. The HTTP endpoints and the error bodies. Proof: rules 17 and 18, and each row
       of the errors table, through the app in process.
 - [ ] 8. The provider adapter. Proof: with `MockTransport`, the request it sends, the
@@ -42,13 +42,15 @@ None.
 
 ## Notes for the next session
 
-Steps 1 to 3 are done. `handle_chat_request` in `llm_gateway/handle_chat_request.py`
-finds the caller, checks the body with `parse_chat_request`, looks up the route, calls
-the first target and writes one usage record. It does not yet fall back, limit or cache:
-`GatewayParts` in `llm_gateway/swap_points.py` already holds a rate limiter and a cache,
-and the handler does not call them. The made-up parts for tests are in
+Steps 1 to 6 are done. `handle_chat_request` in `llm_gateway/handle_chat_request.py`
+takes every step of the request path: it finds the caller, checks the body with
+`parse_chat_request`, asks the rate limiter, looks up the route, looks in the cache,
+calls the targets in order until one answers, stores the first target's answer and
+writes one usage record. The built rate limiter is `TokenBucketRateLimiter` in
+`llm_gateway/token_bucket_rate_limiter.py` and the built cache is
+`InMemoryResponseCache` in `llm_gateway/in_memory_response_cache.py`; nothing builds
+either from the settings until the wiring in step 9. The made-up parts for tests are in
 `tests/made_up_parts.py`. No runtime dependency has been added yet: add FastAPI, Uvicorn
-and `httpx` to `pyproject.toml` as each is first used. Start at step 4.
+and `httpx` to `pyproject.toml` as each is first used. Start at step 7.
 
-Steps 1 to 3 were reviewed on Dec 4 2026 and the findings were fixed. In step 6, the
-cache key includes the model name the caller sent, as `docs/spec/gateway.md` now says.
+Steps 1 to 3 were reviewed on Dec 4 2026 and the findings were fixed.

@@ -134,3 +134,48 @@ built.
 - Why: `main` gets the checks and the CI early, each review reads a small change, and a
   defect is found before later steps are built on it.
 - Rejected or not built: one review and one pull request after the last build step.
+
+### 2026-12-04: the handler stores the answer and writes the usage record before it returns the response
+
+- Why: the built cache and recorder return at once, the handler needs no background
+  tasks, and the same request sent twice calls a provider once without a wait in
+  between. An implementation whose write is slow can return at once and finish the write
+  in the background.
+- Rejected or not built: storing the answer or writing the record in a background task
+  started by the handler.
+
+### 2026-12-04: the first version is cut when the whole spec is built
+
+- Why: a version is a point someone starts their own gateway from, and before the last
+  build step the gateway is not complete. Until then each change adds its line under
+  "Unreleased" in `CHANGELOG.md`.
+- Rejected or not built: a version at each merged pull request.
+
+### 2026-12-04: a version is named by its date, with `.1`, `.2` for later ones on the same day
+
+- Why: someone copies the template and changes it, so a version only has to say when it
+  was cut. It is the scheme the template this repo started from uses.
+- Rejected or not built: semantic versions.
+
+### 2026-12-04: an error that is not one of the gateway's own ends the call
+
+- Why: a provider adapter turns every provider failure into one of the gateway's
+  errors, so any other error is a fault in the adapter. Moving to the next target would
+  hide it behind a working answer.
+- Rejected or not built: treating it as a provider failure and moving to the next
+  target.
+
+### 2026-12-04: a failing cache is logged and the request carries on
+
+- Why: a request must not fail because the cache failed. A failed lookup counts as a
+  miss and a failed store is skipped, so a broken cache slows the gateway down and does
+  not take it down.
+- Rejected or not built: ending the call with an error when the cache fails.
+
+### 2026-12-04: a route that repeats a target stops the start
+
+- Why: fallback calls each target at most once, and a target listed twice in a route
+  would be called twice. A repeat is a mistake in the settings file, so it is refused
+  like the others, with the route named.
+- Rejected or not built: the request handler skipping a target it has already called,
+  which loads the file and ignores the repeat on every request.

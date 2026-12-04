@@ -23,11 +23,12 @@ what it leaves out and where each would attach.
 ## What is built
 
 The checks, the hooks and the CI workflow are set up. The types, the errors, the
-swap points and the loading of the settings file are built. The request handler finds
-the caller, checks the body, looks up the route, calls the first target and writes the
-usage record. It does not yet fall back to a later target, apply the rate limit or use
-the cache, and nothing serves it over HTTP. This file describes the app as designed.
-Update this section in the change that builds a part.
+swap points, the loading of the settings file, the token bucket rate limiter and the
+in-memory cache are built. The request handler takes every step of the path below: it
+finds the caller, checks the body, applies the rate limit, looks up the route, uses the
+cache, calls the targets in order until one answers and writes the usage record. Nothing
+serves it over HTTP yet, and the provider adapter is not built. This file describes the
+app as designed. Update this section in the change that builds a part.
 
 ## How it works
 
@@ -87,8 +88,8 @@ The types, the swap points, the settings file, the errors and the rules are in
 | A circuit breaker that skips a failing provider | In the fallback loop, before a target is called |
 | Limits in tokens per minute, and spending budgets | A second implementation of `RateLimiter`, fed by the usage records |
 | Cost in money | A price table applied to a usage record when it is written |
-| A usage store that can be queried | A new implementation of `UsageRecorder` |
-| A cache or a rate limit shared by several copies of the gateway | New implementations of `ResponseCache` and `RateLimiter` over a shared store |
+| A usage store that can be queried | A new implementation of `UsageRecorder`. If its write is slow, `record` returns at once and the write finishes in the background |
+| A cache or a rate limit shared by several copies of the gateway | New implementations of `ResponseCache` and `RateLimiter` over a shared store. If the cache's write is slow, `put` returns at once and the write finishes in the background |
 | A cache that matches similar prompts | A new implementation of `ResponseCache` |
 | Key creation and rotation, single sign-on | A new implementation of `CallerDirectory` |
 | Which models a caller may use | A field on `Caller`, checked after the route is found |

@@ -19,6 +19,8 @@ Follow these coding guidelines.
 - Keep files to about 350 lines, comments included, and over 500 only by exception. Never
   squeeze code or split out a module just to meet this.
 - Wrap lines at 90 characters.
+- Check a value read from a file or a request for more than the cases the spec lists: its
+  kind, its range, and whether it repeats another.
 
 ## Python
 
