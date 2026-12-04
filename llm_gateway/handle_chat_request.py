@@ -1,4 +1,4 @@
-"""Handles one chat request: finds the caller, checks the body, calls the targets."""
+"""Handles one chat request: the caller, the body, the rate limit and the targets."""
 
 import logging
 
@@ -9,6 +9,7 @@ from llm_gateway.gateway_errors import (
     ProviderFailedError,
     ProviderRateLimitedError,
     ProviderTimeoutError,
+    RateLimitedError,
 )
 from llm_gateway.gateway_types import CacheControl, ChatAnswer, Outcome, UsageRecord
 from llm_gateway.parse_chat_request import parse_chat_request
@@ -40,6 +41,8 @@ async def handle_chat_request(
     try:
         request = parse_chat_request(raw_body)
         model = request.model
+        if not await parts.rate_limiter.allow(caller.name):
+            raise RateLimitedError("The caller is over its rate limit.")
         route = parts.routes.get(model)
         if route is None:
             raise ModelNotFoundError("The model is not in the route table.")
@@ -89,6 +92,8 @@ async def handle_chat_request(
 def _outcome_of(error: Exception) -> Outcome:
     if isinstance(error, InvalidRequestError):
         return "invalid_request"
+    if isinstance(error, RateLimitedError):
+        return "rate_limited"
     if isinstance(error, ModelNotFoundError):
         return "unknown_model"
     return "failed"

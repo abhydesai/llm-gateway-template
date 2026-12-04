@@ -1,4 +1,4 @@
-"""The request handler with made-up parts: rules 1, 2, 5 to 7, 10, 11, 13, 14, 16."""
+"""The request handler with made-up parts: rules 1 to 3, 5 to 7, 10, 11, 13, 14, 16."""
 
 import json
 
@@ -12,10 +12,17 @@ from llm_gateway.gateway_errors import (
     ProviderRateLimitedError,
     ProviderRejectedRequestError,
     ProviderTimeoutError,
+    RateLimitedError,
 )
 from llm_gateway.gateway_types import ChatAnswer, ChatResult, TokenUsage, UsageRecord
 from llm_gateway.handle_chat_request import handle_chat_request
-from tests.made_up_parts import KNOWN_KEY, MadeUpGateway, MadeUpProvider, RecordingUsage
+from tests.made_up_parts import (
+    KNOWN_KEY,
+    MadeUpGateway,
+    MadeUpProvider,
+    RecordingRateLimiter,
+    RecordingUsage,
+)
 
 PRIVATE_TEXT = "the-text-only-the-caller-wrote"
 
@@ -105,6 +112,45 @@ async def test_an_unsupported_field_or_stream_true_is_refused_with_the_field_nam
     assert gateway.provider.calls == []
     [record] = gateway.usage.records
     assert (record.outcome, record.model) == ("invalid_request", "")
+
+
+async def test_a_rate_limited_request_is_refused_and_reaches_no_cache_or_provider() -> (
+    None
+):
+    gateway = MadeUpGateway(rate_limiter=RecordingRateLimiter(allows=False))
+
+    with pytest.raises(RateLimitedError):
+        await handle_chat_request(gateway.parts, KNOWN_KEY, chat_body(), "use")
+
+    assert gateway.rate_limiter.asked_for == ["app-one"]
+    assert gateway.cache.keys_seen == []
+    assert gateway.provider.calls == []
+    [record] = gateway.usage.records
+    assert (record.outcome, record.model, record.targets_tried) == (
+        "rate_limited",
+        "default",
+        0,
+    )
+
+
+async def test_a_refused_body_takes_nothing_from_the_callers_rate_limit() -> None:
+    gateway = MadeUpGateway()
+
+    with pytest.raises(InvalidRequestError):
+        await handle_chat_request(gateway.parts, KNOWN_KEY, chat_body(stream=True), "use")
+
+    assert gateway.rate_limiter.asked_for == []
+
+
+async def test_a_model_not_in_the_route_table_takes_one_from_the_rate_limit() -> None:
+    gateway = MadeUpGateway()
+
+    with pytest.raises(ModelNotFoundError):
+        await handle_chat_request(
+            gateway.parts, KNOWN_KEY, chat_body(model="no-such-model"), "use"
+        )
+
+    assert gateway.rate_limiter.asked_for == ["app-one"]
 
 
 async def test_a_provider_failure_reaches_the_caller_and_the_record_says_failed() -> None:

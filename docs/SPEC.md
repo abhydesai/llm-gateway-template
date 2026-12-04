@@ -23,10 +23,10 @@ what it leaves out and where each would attach.
 ## What is built
 
 The checks, the hooks and the CI workflow are set up. The types, the errors, the
-swap points and the loading of the settings file are built. The request handler finds
-the caller, checks the body, looks up the route, calls the targets in order until one
-answers and writes the usage record. It does not yet apply the rate limit or use the
-cache, and nothing serves it over HTTP. This file describes the app as designed.
+swap points, the loading of the settings file and the token bucket rate limiter are
+built. The request handler finds the caller, checks the body, applies the rate limit,
+looks up the route, calls the targets in order until one answers and writes the usage
+record. It does not yet use the cache, and nothing serves it over HTTP. This file describes the app as designed.
 Update this section in the change that builds a part.
 
 ## How it works

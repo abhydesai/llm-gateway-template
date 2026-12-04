@@ -1,0 +1,23 @@
+"""A rate limiter that keeps one token bucket per caller, in memory."""
+
+from llm_gateway.swap_points import Clock
+
+
+class TokenBucketRateLimiter:
+    """Allows `burst` requests at once and gives back `per_second` each second."""
+
+    def __init__(self, burst: int, per_second: float, clock: Clock) -> None:
+        self._burst = burst
+        self._per_second = per_second
+        self._clock = clock
+        # By caller name: the requests the bucket held, and when that was worked out.
+        self._buckets: dict[str, tuple[float, float]] = {}
+
+    async def allow(self, caller_name: str) -> bool:
+        """Take one request from the caller's bucket, or say that it holds none."""
+        now = self._clock.now()
+        held, at = self._buckets.get(caller_name, (float(self._burst), now))
+        held = min(float(self._burst), held + (now - at) * self._per_second)
+        allowed = held >= 1
+        self._buckets[caller_name] = (held - 1 if allowed else held, now)
+        return allowed

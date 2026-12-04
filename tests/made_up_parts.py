@@ -46,11 +46,12 @@ class MadeUpCallers:
 
 @dataclass
 class RecordingRateLimiter:
+    allows: bool = True
     asked_for: list[str] = field(default_factory=list)
 
     async def allow(self, caller_name: str) -> bool:
         self.asked_for.append(caller_name)
-        return True
+        return self.allows
 
 
 @dataclass
