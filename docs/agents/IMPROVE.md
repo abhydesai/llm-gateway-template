@@ -25,3 +25,5 @@ Add one line per mistake at the end: the date and what went wrong.
   that built a part.
 - 2026-12-04: a fix was made away from the code the review had flagged, with no comment
   there giving the reason, and the next review round flagged the same code again.
+- 2026-12-04: a request header was read as one value, so a second header of the same
+  name was not seen.
