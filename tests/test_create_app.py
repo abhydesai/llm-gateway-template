@@ -21,6 +21,7 @@ from tests.made_up_parts import (
 
 CHAT_PATH = "/v1/chat/completions"
 WITH_KNOWN_KEY = {"Authorization": f"Bearer {KNOWN_KEY}"}
+PROVIDER_REPLY = "text-a-provider-adapter-put-in-its-error"
 
 
 def client_of(gateway: MadeUpGateway) -> httpx.AsyncClient:
@@ -97,6 +98,44 @@ async def test_a_cache_control_header_decides_the_lookup_and_the_store_of_a_requ
     assert len(gateway.provider.calls) == provider_calls
 
 
+async def test_no_store_wins_when_the_directives_come_as_two_cache_control_headers() -> (
+    None
+):
+    gateway = MadeUpGateway(routes_cache=True)
+    known_key = ("Authorization", f"Bearer {KNOWN_KEY}")
+    on_two_lines = [
+        known_key,
+        ("Cache-Control", "no-cache"),
+        ("Cache-Control", "no-store"),
+    ]
+
+    async with client_of(gateway) as client:
+        responses = [
+            await client.post(CHAT_PATH, content=chat_body(), headers=headers)
+            for headers in (on_two_lines, [known_key])
+        ]
+
+    assert [response.headers["X-Gateway-Cache"] for response in responses] == [
+        "miss",
+        "miss",
+    ]
+    assert len(gateway.provider.calls) == 2
+
+
+async def test_a_request_with_two_authorization_headers_gets_401() -> None:
+    gateway = MadeUpGateway()
+    known_key = ("Authorization", f"Bearer {KNOWN_KEY}")
+
+    async with client_of(gateway) as client:
+        response = await client.post(
+            CHAT_PATH, content=chat_body(), headers=[known_key, known_key]
+        )
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "invalid_api_key"
+    assert gateway.provider.calls == []
+
+
 async def test_healthz_answers_ok_without_a_key_and_reaches_no_part() -> None:
     gateway = MadeUpGateway()
 
@@ -164,25 +203,25 @@ async def test_a_key_that_is_missing_unknown_or_not_a_bearer_key_gets_401(
             "rate_limited",
         ),
         (
-            MadeUpGateway(MadeUpProvider(ProviderRejectedRequestError("refused"))),
+            MadeUpGateway(MadeUpProvider(ProviderRejectedRequestError(PROVIDER_REPLY))),
             chat_body(),
             400,
             "provider_rejected_request",
         ),
         (
-            MadeUpGateway(MadeUpProvider(ProviderRateLimitedError("slow down"))),
+            MadeUpGateway(MadeUpProvider(ProviderRateLimitedError(PROVIDER_REPLY))),
             chat_body(),
             429,
             "provider_rate_limited",
         ),
         (
-            MadeUpGateway(MadeUpProvider(ProviderTimeoutError("too slow"))),
+            MadeUpGateway(MadeUpProvider(ProviderTimeoutError(PROVIDER_REPLY))),
             chat_body(),
             504,
             "provider_timeout",
         ),
         (
-            MadeUpGateway(MadeUpProvider(ProviderFailedError("broken"))),
+            MadeUpGateway(MadeUpProvider(ProviderFailedError(PROVIDER_REPLY))),
             chat_body(),
             502,
             "provider_failed",
@@ -201,6 +240,7 @@ async def test_each_refused_or_failed_request_gets_its_status_and_code_in_one_sh
     assert set(body["error"]) == {"code", "message"}
     assert body["error"]["code"] == code
     assert isinstance(body["error"]["message"], str)
+    assert PROVIDER_REPLY not in response.text
     assert "X-Gateway-Cache" not in response.headers
 
 

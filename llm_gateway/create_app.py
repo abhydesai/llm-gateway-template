@@ -8,12 +8,27 @@ import uuid
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from llm_gateway.gateway_errors import GatewayError, ProviderFailedError
+from llm_gateway.gateway_errors import (
+    GatewayError,
+    ProviderFailedError,
+    ProviderRateLimitedError,
+    ProviderRejectedRequestError,
+    ProviderTimeoutError,
+)
 from llm_gateway.gateway_types import CacheControl, ChatAnswer
 from llm_gateway.handle_chat_request import handle_chat_request
 from llm_gateway.swap_points import GatewayParts
 
 logger = logging.getLogger(__name__)
+
+# What a caller is told for each provider error. The message a provider adapter gave
+# its error is not sent, because it may hold the provider's reply.
+MESSAGE_OF_A_PROVIDER_ERROR: dict[type[GatewayError], str] = {
+    ProviderRejectedRequestError: "The provider refused the request as invalid.",
+    ProviderRateLimitedError: "The provider's rate limit was reached.",
+    ProviderTimeoutError: "The provider timed out.",
+    ProviderFailedError: "The provider failed.",
+}
 
 
 def create_app(parts: GatewayParts) -> FastAPI:
@@ -28,13 +43,15 @@ def create_app(parts: GatewayParts) -> FastAPI:
 
     @app.post("/v1/chat/completions")
     async def chat_completions(request: Request) -> JSONResponse:
+        # Not handled: a limit on the size of the body. The whole body is read before
+        # the key is checked, so the server or proxy in front sets the limit.
         raw_body = await request.body()
         try:
             answer = await handle_chat_request(
                 parts,
-                _bearer_key(request.headers.get("Authorization")),
+                _bearer_key(request.headers.getlist("Authorization")),
                 raw_body,
-                _cache_control(request.headers.get("Cache-Control")),
+                _cache_control(request.headers.getlist("Cache-Control")),
             )
         except GatewayError as error:
             return _error_response(error)
@@ -54,17 +71,25 @@ def create_app(parts: GatewayParts) -> FastAPI:
     return app
 
 
-def _bearer_key(authorization: str | None) -> str | None:
-    """Return the key of an `Authorization: Bearer <key>` header, or None."""
-    words = (authorization or "").split()
+def _bearer_key(authorization_headers: list[str]) -> str | None:
+    """Return the key of the one `Authorization: Bearer <key>` header, or None."""
+    if len(authorization_headers) != 1:
+        return None
+    words = authorization_headers[0].split()
     if len(words) == 2 and words[0].lower() == "bearer":
         return words[1]
     return None
 
 
-def _cache_control(header: str | None) -> CacheControl:
-    """Read `no-store` and `no-cache` from the header. Any other directive is ignored."""
-    directives = {directive.strip().lower() for directive in (header or "").split(",")}
+def _cache_control(cache_control_headers: list[str]) -> CacheControl:
+    """Read `no-store` and `no-cache` from the headers. Other directives are ignored."""
+    # Not handled: a comma inside a quoted value, which is read as the end of a
+    # directive.
+    directives = {
+        directive.strip().lower()
+        for header in cache_control_headers
+        for directive in header.split(",")
+    }
     if "no-store" in directives:
         return "no-store"
     if "no-cache" in directives:
@@ -73,7 +98,15 @@ def _cache_control(header: str | None) -> CacheControl:
 
 
 def _error_response(error: GatewayError) -> JSONResponse:
-    body = {"error": {"code": error.code, "message": error.message}}
+    message = next(
+        (
+            message
+            for kind, message in MESSAGE_OF_A_PROVIDER_ERROR.items()
+            if isinstance(error, kind)
+        ),
+        error.message,
+    )
+    body = {"error": {"code": error.code, "message": message}}
     return JSONResponse(body, status_code=error.status)
 
 

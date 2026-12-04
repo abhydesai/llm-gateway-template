@@ -191,3 +191,9 @@ built.
 - Why: the errors table keeps its rows, and a caller handles the response like any other
   failed call. The message is the same every time, so it holds nothing the error carried.
 - Rejected or not built: a 500 with a code of its own, `internal_error`.
+
+### 2026-12-04: the app writes the message of a provider error itself
+
+- Why: a message must never hold a provider's reply. With the app's own message for each
+  provider error, that holds for any provider adapter someone swaps in.
+- Rejected or not built: sending the message the adapter gave its error.

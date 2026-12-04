@@ -17,18 +17,19 @@ types and swap points, how each step decides, the errors and the rules.
 
 The gateway key is sent as `Authorization: Bearer <key>`, the form the OpenAI client
 libraries send. The word `Bearer` is read in any letter case. A header in any other form
-is refused like a missing key.
+is refused like a missing key, and so is a request with more than one `Authorization`
+header.
 
 The response is an OpenAI `chat.completion` object with one choice. Its `model` is the
 name the caller sent, not the provider's model. Its `usage` holds `prompt_tokens`,
 `completion_tokens` and `total_tokens`. Its `id` is new for every response, also for one
 answered from the cache, and its `created` is the time the response was written.
 
-A request may send a `Cache-Control` header with one of two directives. `no-cache` skips
-the cache lookup, and the fresh answer is still stored. `no-store` skips both the lookup
-and the store, and wins if both are sent. Any other directive is ignored. A successful
-response carries an `X-Gateway-Cache` header: `hit` when the answer came from the cache,
-`miss` when it came from a provider.
+A request may send a `Cache-Control` header with one of two directives, on one header
+line or several. `no-cache` skips the cache lookup, and the fresh answer is still stored.
+`no-store` skips both the lookup and the store, and wins if both are sent. Any other
+directive is ignored. A successful response carries an `X-Gateway-Cache` header: `hit`
+when the answer came from the cache, `miss` when it came from a provider.
 
 `GET /healthz` answers 200 with the body `{"status": "ok"}`. It needs no key, calls no
 provider, takes nothing from a rate limit and writes no usage record.
@@ -247,7 +248,9 @@ an unknown key is refused before the body is checked.
 ## Errors
 
 Every error body is `{"error": {"code": "...", "message": "..."}}`. A message never holds
-a provider's reply, a key or a stack trace.
+a provider's reply, a key or a stack trace. For a provider error the app sends its own
+message, the same for every error with that code, and not the message the provider
+adapter gave the error.
 
 | Cause | Status | `code` |
 |---|---|---|
