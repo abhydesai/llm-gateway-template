@@ -145,6 +145,52 @@ def test_a_missing_or_empty_environment_variable_stops_the_start_with_the_entry_
     assert variable in str(stopped.value)
 
 
+@pytest.mark.parametrize(
+    ("usable", "unusable", "named"),
+    [
+        (
+            'targets = [{ provider = "first-provider", upstream_model = "model-c" }]',
+            "targets = []",
+            "small",
+        ),
+        ("burst = 10", "burst = 0", "burst"),
+        ("burst = 10", 'burst = "10"', "burst"),
+        ("burst = 10", "burst = 2.5", "burst"),
+        ("per_second = 1.0", "per_second = 0", "per_second"),
+        ("per_second = 1.0", "per_second = inf", "per_second"),
+        ("per_second = 1.0", "", "per_second"),
+        ("seconds_to_live = 3600", "seconds_to_live = -1", "seconds_to_live"),
+        ("[cache]\nseconds_to_live = 3600", "", "cache"),
+        ("cache = true", 'cache = "false"', "default"),
+        ('base_url = "https://second.example/v1"', "", "second-provider"),
+        ('base_url = "https://second.example/v1"', "base_url = 7", "second-provider"),
+        ('name = "app-two"', 'name = ""', "callers"),
+        ('upstream_model = "model-b"', 'upstream_model = ""', "default"),
+    ],
+)
+def test_a_missing_field_or_an_unusable_value_stops_the_start_with_the_entry_named(
+    tmp_path: Path, usable: str, unusable: str, named: str
+) -> None:
+    assert USABLE_SETTINGS.count(usable) == 1
+    settings = USABLE_SETTINGS.replace(usable, unusable)
+
+    with pytest.raises(SettingsError) as stopped:
+        load_gateway_config(write_settings(tmp_path, settings), USABLE_ENVIRONMENT)
+
+    assert named in str(stopped.value)
+
+
+def test_a_settings_file_that_is_not_valid_toml_stops_the_start_with_the_file_named(
+    tmp_path: Path,
+) -> None:
+    path = write_settings(tmp_path, "[rate_limit\nburst = 10\n")
+
+    with pytest.raises(SettingsError) as stopped:
+        load_gateway_config(path, USABLE_ENVIRONMENT)
+
+    assert str(path) in str(stopped.value)
+
+
 def test_two_callers_with_the_same_key_stop_the_start_with_both_named_and_no_key_shown(
     tmp_path: Path,
 ) -> None:

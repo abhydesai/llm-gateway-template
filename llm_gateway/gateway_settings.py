@@ -1,5 +1,6 @@
 """Loads the settings file, reads each key from the environment and checks the result."""
 
+import math
 import tomllib
 from collections import Counter
 from collections.abc import Iterable, Mapping
@@ -46,56 +47,124 @@ class GatewayConfig:
 
 def load_gateway_config(path: Path, environ: Mapping[str, str]) -> GatewayConfig:
     """Read the settings file at `path`, or raise SettingsError naming the entry."""
-    settings = tomllib.loads(path.read_text())
+    try:
+        settings = tomllib.loads(path.read_text())
+    except tomllib.TOMLDecodeError as error:
+        raise SettingsError(f"{path}: the file is not valid TOML: {error}") from None
+    rate_limit = _table(settings, "rate_limit")
+    cache = _table(settings, "cache")
     config = GatewayConfig(
         rate_limit=RateLimitSettings(
-            burst=settings["rate_limit"]["burst"],
-            per_second=settings["rate_limit"]["per_second"],
+            burst=int(_positive_number(rate_limit, "burst", "rate_limit", whole=True)),
+            per_second=_positive_number(rate_limit, "per_second", "rate_limit"),
         ),
-        cache=CacheSettings(seconds_to_live=settings["cache"]["seconds_to_live"]),
+        cache=CacheSettings(
+            seconds_to_live=_positive_number(cache, "seconds_to_live", "cache")
+        ),
         providers=tuple(
             ProviderSettings(
-                name=entry["name"],
-                base_url=entry["base_url"],
-                api_key=_read_key(environ, entry["api_key_env"], "providers", entry),
+                name=_text(entry, "name", where),
+                base_url=_text(entry, "base_url", where),
+                api_key=_key_from(environ, _text(entry, "api_key_env", where), where),
             )
-            for entry in settings["providers"]
+            for where, entry in _entries(settings, "providers", "name")
         ),
         callers=tuple(
             CallerSettings(
-                name=entry["name"],
-                key=_read_key(environ, entry["key_env"], "callers", entry),
+                name=_text(entry, "name", where),
+                key=_key_from(environ, _text(entry, "key_env", where), where),
             )
-            for entry in settings["callers"]
+            for where, entry in _entries(settings, "callers", "name")
         ),
-        routes=tuple(_read_route(entry) for entry in settings["routes"]),
+        routes=tuple(
+            _read_route(entry, where)
+            for where, entry in _entries(settings, "routes", "model")
+        ),
     )
     _check_config(config)
     return config
 
 
-def _read_key(
-    environ: Mapping[str, str], variable: str, section: str, entry: Mapping[str, Any]
-) -> str:
+def _table(settings: Mapping[str, Any], section: str) -> Mapping[str, Any]:
+    table = settings.get(section)
+    if not isinstance(table, dict):
+        raise SettingsError(f"{section}: the section is missing")
+    return table
+
+
+def _entries(
+    settings: Mapping[str, Any], section: str, name_field: str
+) -> list[tuple[str, Mapping[str, Any]]]:
+    """Return each entry of a section with the words an error uses to name it."""
+    entries = settings.get(section)
+    if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+        raise SettingsError(f"{section}: the section is missing")
+    named = []
+    for number, entry in enumerate(entries, start=1):
+        name = entry.get(name_field)
+        has_name = isinstance(name, str) and name
+        named.append(
+            (f'{section} "{name}"' if has_name else f"{section} entry {number}", entry)
+        )
+    return named
+
+
+def _text(entry: Mapping[str, Any], name: str, where: str) -> str:
+    if name not in entry:
+        raise SettingsError(f"{where}: `{name}` is missing")
+    value = entry[name]
+    if not isinstance(value, str) or not value:
+        raise SettingsError(f"{where}: `{name}` must be text and not empty")
+    return value
+
+
+def _positive_number(
+    entry: Mapping[str, Any], name: str, where: str, whole: bool = False
+) -> float:
+    if name not in entry:
+        raise SettingsError(f"{where}: `{name}` is missing")
+    value = entry[name]
+    kinds = int if whole else (int, float)
+    # In Python true is an int, so a boolean is refused by name.
+    is_number = isinstance(value, kinds) and not isinstance(value, bool)
+    if not is_number or not math.isfinite(value) or value <= 0:
+        kind = "a whole number" if whole else "a number"
+        raise SettingsError(f"{where}: `{name}` must be {kind} above zero")
+    return value
+
+
+def _key_from(environ: Mapping[str, str], variable: str, where: str) -> str:
     key = environ.get(variable, "")
     if not key:
         raise SettingsError(
-            f'{section} "{entry["name"]}": the environment variable {variable} '
-            "is missing or empty"
+            f"{where}: the environment variable {variable} is missing or empty"
         )
     return key
 
 
-def _read_route(entry: Mapping[str, Any]) -> Route:
+def _read_route(entry: Mapping[str, Any], where: str) -> Route:
+    targets = entry.get("targets")
+    if not isinstance(targets, list) or not targets:
+        raise SettingsError(f"{where}: `targets` must hold at least one target")
+    cache = entry.get("cache", False)
+    if not isinstance(cache, bool):
+        raise SettingsError(f"{where}: `cache` must be true or false")
     return Route(
-        model=entry["model"],
+        model=_text(entry, "model", where),
         targets=tuple(
-            Target(
-                provider_name=target["provider"], upstream_model=target["upstream_model"]
-            )
-            for target in entry["targets"]
+            _read_target(target, f"{where}, target {number}")
+            for number, target in enumerate(targets, start=1)
         ),
-        cache=entry.get("cache", False),
+        cache=cache,
+    )
+
+
+def _read_target(target: Any, where: str) -> Target:
+    if not isinstance(target, dict):
+        raise SettingsError(f"{where}: a target must be a table")
+    return Target(
+        provider_name=_text(target, "provider", where),
+        upstream_model=_text(target, "upstream_model", where),
     )
 
 

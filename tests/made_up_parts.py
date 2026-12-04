@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass, field
 
-from llm_gateway.gateway_errors import GatewayError
 from llm_gateway.gateway_types import (
     Caller,
     ChatRequest,
@@ -21,7 +20,7 @@ KNOWN_KEY = "key-of-app-one"
 class MadeUpProvider:
     """Answers from its input alone, or fails with the error it is given."""
 
-    fails_with: GatewayError | None = None
+    fails_with: Exception | None = None
     calls: list[tuple[ChatRequest, str]] = field(default_factory=list)
 
     async def complete_chat(

@@ -12,7 +12,7 @@ types and swap points, how each step decides, the errors and the rules.
 | `model` | A name in the route table |
 | `messages` | At least one. Each has a `role` of `system`, `user` or `assistant`, and a text `content` |
 | `max_tokens` | Optional, at least 1 |
-| `temperature` | Optional number |
+| `temperature` | Optional number. `NaN` and infinity are refused |
 | `stream` | Absent or `false` |
 
 The response is an OpenAI `chat.completion` object with one choice. Its `model` is the
@@ -60,9 +60,11 @@ targets = [
 ]
 ```
 
-The gateway does not start with a settings file it cannot use: a target that names an
-unknown provider, a repeated name, a missing or empty environment variable, or two
-callers with the same key. The error names the entry.
+The gateway does not start with a settings file it cannot use: a file that is not valid
+TOML, a missing field, a value of the wrong kind, a number that is not above zero, a
+route with no targets, a target that names an unknown provider, a repeated name, a
+missing or empty environment variable, or two callers with the same key. The error names
+the entry.
 
 ## Types
 
@@ -197,7 +199,7 @@ def create_app_from_environment() -> FastAPI: ...
 
 `GatewayParts` holds the route table and one implementation of each swap point. The
 request handler takes the body as bytes and parses it after it has found the caller, so
-an unknown key is refused before the body is read.
+an unknown key is refused before the body is checked.
 
 ## How each step decides
 
@@ -211,18 +213,20 @@ an unknown key is refused before the body is read.
   provider may have. A request the provider refuses as invalid (400, 413 or 422) ends
   the call, because the next target would get the same request. When the last target
   fails, the caller gets that target's error.
-- Cache. The route decides whether its requests are cached, with `cache` in the
-  settings. On a route with the cache on, a request is looked up unless it sent
+- Cache. The route decides whether its requests are cached, with `cache` in the settings.
+  On a route with the cache on, a request is looked up unless it sent
   `Cache-Control: no-cache` or `no-store`, and its answer is stored unless it sent
-  `no-store`. The key is a SHA-256 hash over the caller's name, the first target, the
-  messages, `max_tokens` and `temperature`, written as JSON with sorted keys. An answer
-  from a later target is returned and not stored, so a cached answer always comes from
-  the first target. An entry is not returned once its time to live has passed.
+  `no-store`. The key is a SHA-256 hash over the caller's name, the model name the
+  caller sent, the first target, the messages, `max_tokens` and `temperature`, written
+  as JSON with sorted keys.
+  An answer from a later target is returned and not stored, so a cached answer always
+  comes from the first target. An entry is not returned once its time to live has passed.
 - Usage. The key is checked before the body. Every request with a known key ends in
-  exactly one record, and a body the gateway refuses is recorded with the outcome
-  `invalid_request`. A request with a missing or unknown key writes none, because it has
-  no caller to record. A record never holds message content. If the recorder fails, the failure is
-  logged and the caller still gets the response.
+  exactly one record, also when a provider raises an error the gateway does not know, and
+  a body the gateway refuses is recorded with the outcome `invalid_request`. A request
+  with a missing or unknown key writes none, because it has no caller to record. A record
+  never holds message content. If the recorder fails, the failure is logged and the
+  caller still gets the response.
 
 ## Errors
 

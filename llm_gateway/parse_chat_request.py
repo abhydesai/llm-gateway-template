@@ -1,6 +1,7 @@
 """Checks the body of a chat request and turns it into a ChatRequest."""
 
 import json
+import math
 from typing import Any
 
 from llm_gateway.gateway_errors import InvalidRequestError
@@ -13,7 +14,7 @@ ROLES = ("system", "user", "assistant")
 def parse_chat_request(raw_body: bytes) -> ChatRequest:
     """Return the request in `raw_body`, or raise InvalidRequestError naming the field."""
     try:
-        body = json.loads(raw_body)
+        body = json.loads(raw_body, parse_constant=_refuse_constant)
     except ValueError:
         raise InvalidRequestError("The body is not valid JSON.") from None
     if not isinstance(body, dict):
@@ -30,6 +31,11 @@ def parse_chat_request(raw_body: bytes) -> ChatRequest:
         max_tokens=_read_max_tokens(body.get("max_tokens")),
         temperature=_read_temperature(body.get("temperature")),
     )
+
+
+def _refuse_constant(constant: str) -> None:
+    """Refuse NaN and Infinity, which Python reads and JSON does not have."""
+    raise ValueError(constant)
 
 
 def _read_model(model: Any) -> str:
@@ -72,6 +78,14 @@ def _read_max_tokens(max_tokens: Any) -> int | None:
 def _read_temperature(temperature: Any) -> float | None:
     if temperature is None:
         return None
+    refusal = InvalidRequestError("The field `temperature` must be a number.")
     if not isinstance(temperature, (int, float)) or isinstance(temperature, bool):
-        raise InvalidRequestError("The field `temperature` must be a number.")
-    return float(temperature)
+        raise refusal
+    try:
+        number = float(temperature)
+    except OverflowError:
+        raise refusal from None
+    # A number such as 1e400 is read as infinity, which a provider cannot be sent.
+    if not math.isfinite(number):
+        raise refusal
+    return number

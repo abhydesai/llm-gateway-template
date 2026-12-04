@@ -49,3 +49,6 @@ the first target and writes one usage record. It does not yet fall back, limit o
 and the handler does not call them. The made-up parts for tests are in
 `tests/made_up_parts.py`. No runtime dependency has been added yet: add FastAPI, Uvicorn
 and `httpx` to `pyproject.toml` as each is first used. Start at step 4.
+
+Steps 1 to 3 were reviewed on Dec 4 2026 and the findings were fixed. In step 6, the
+cache key includes the model name the caller sent, as `docs/spec/gateway.md` now says.

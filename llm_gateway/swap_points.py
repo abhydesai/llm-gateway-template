@@ -10,7 +10,9 @@ from llm_gateway.gateway_types import Caller, ChatRequest, ChatResult, Route, Us
 class Provider(Protocol):
     async def complete_chat(
         self, request: ChatRequest, upstream_model: str
-    ) -> ChatResult: ...
+    ) -> ChatResult:
+        """Return the provider's answer, or raise one of the provider errors."""
+        ...
 
 
 class CallerDirectory(Protocol):

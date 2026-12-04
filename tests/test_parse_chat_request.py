@@ -84,3 +84,29 @@ def test_a_body_without_a_required_field_is_refused_with_the_field_named(
 def test_a_body_that_is_not_a_json_object_is_refused(raw_body: bytes) -> None:
     with pytest.raises(InvalidRequestError):
         parse_chat_request(raw_body)
+
+
+@pytest.mark.parametrize("temperature", ["1e400", "-1e400", "1" + "0" * 400])
+def test_a_temperature_too_large_to_be_a_number_is_refused_with_the_field_named(
+    temperature: str,
+) -> None:
+    raw_body = b'{"model": "default", "messages": [%s], "temperature": %s}' % (
+        json.dumps(USER_MESSAGE).encode(),
+        temperature.encode(),
+    )
+
+    with pytest.raises(InvalidRequestError) as refused:
+        parse_chat_request(raw_body)
+
+    assert "`temperature`" in refused.value.message
+
+
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+def test_a_body_with_a_constant_that_is_not_json_is_refused(constant: str) -> None:
+    raw_body = b'{"model": "default", "messages": [%s], "temperature": %s}' % (
+        json.dumps(USER_MESSAGE).encode(),
+        constant.encode(),
+    )
+
+    with pytest.raises(InvalidRequestError):
+        parse_chat_request(raw_body)

@@ -15,8 +15,9 @@ A request passes each step in order. The steps are described in `docs/SPEC.md`.
 
 ## Status
 
-The spec is written and nothing is built yet. `docs/SPEC.md` says what the gateway does,
-and `docs/work/build-the-gateway.md` lists the build steps.
+The gateway is being built and does not serve requests yet. The loading of the settings
+file and the request handler are built. `docs/SPEC.md` says what the gateway does and
+what is built, and `docs/work/build-the-gateway.md` lists the build steps.
 
 ## Files
 

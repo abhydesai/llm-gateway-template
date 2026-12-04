@@ -14,7 +14,7 @@ a link to that file. A reader starts here and opens only the area files the task
 calling model providers directly. An application sends a chat request in the OpenAI chat
 format with its own gateway key. The gateway checks the key, applies a rate limit, picks a
 provider, and returns the answer in the same format. It writes one usage record for every
-call.
+call with a known key.
 
 The project is a template. Someone starts from it and changes it for their own use, so it
 builds little, puts each part that differs between uses behind a swap point, and lists
@@ -68,7 +68,7 @@ The types, the swap points, the settings file, the errors and the rules are in
 | A gateway key per calling application | Core |
 | A route table from the model name a caller sends to an ordered list of targets | Core |
 | One provider adapter for any server that speaks the OpenAI chat format, with a base URL that can be set | Core |
-| A usage record for every call, written as one JSON log line | Core |
+| A usage record for every call with a known key, written as one JSON log line | Core |
 | One error shape, with provider errors mapped to fixed statuses | Core |
 | Fallback to the next target when a provider fails | Extra |
 | A rate limit per caller | Extra |

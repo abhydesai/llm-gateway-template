@@ -3,7 +3,6 @@
 import logging
 
 from llm_gateway.gateway_errors import (
-    GatewayError,
     InvalidApiKeyError,
     InvalidRequestError,
     ModelNotFoundError,
@@ -38,7 +37,7 @@ async def handle_chat_request(
         targets_tried = 1
         provider = parts.providers[target.provider_name]
         result = await provider.complete_chat(request, target.upstream_model)
-    except GatewayError as error:
+    except Exception as error:
         await _record_usage(
             parts,
             UsageRecord(
@@ -72,7 +71,7 @@ async def handle_chat_request(
     return ChatAnswer(result=result, from_cache=False)
 
 
-def _outcome_of(error: GatewayError) -> Outcome:
+def _outcome_of(error: Exception) -> Outcome:
     if isinstance(error, InvalidRequestError):
         return "invalid_request"
     if isinstance(error, ModelNotFoundError):

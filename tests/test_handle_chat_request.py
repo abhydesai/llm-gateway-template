@@ -120,6 +120,16 @@ async def test_a_provider_failure_reaches_the_caller_and_the_record_says_failed(
     assert (record.input_tokens, record.output_tokens) == (0, 0)
 
 
+async def test_an_unexpected_provider_error_still_writes_one_record_as_failed() -> None:
+    gateway = MadeUpGateway(provider=MadeUpProvider(fails_with=TimeoutError("slow")))
+
+    with pytest.raises(TimeoutError):
+        await handle_chat_request(gateway.parts, KNOWN_KEY, chat_body(), "use")
+
+    [record] = gateway.usage.records
+    assert (record.outcome, record.targets_tried) == ("failed", 1)
+
+
 @pytest.mark.parametrize(
     "raw_body",
     [
