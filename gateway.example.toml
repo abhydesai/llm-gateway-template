@@ -1,0 +1,34 @@
+# The settings of the gateway. Copy this file to `gateway.toml` and change it.
+# It holds no keys: each key is read from the environment variable named here.
+# `docs/spec/gateway.md` describes every setting.
+
+[rate_limit]
+burst = 10          # requests a caller may send at once
+per_second = 1.0    # requests given back to a caller each second
+
+[cache]
+seconds_to_live = 3600
+
+# A provider is any server that speaks the OpenAI chat format.
+[[providers]]
+name = "openrouter"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+
+# A caller is an application that calls the gateway with its own gateway key.
+[[callers]]
+name = "example-app"
+key_env = "EXAMPLE_APP_GATEWAY_KEY"
+
+# A route maps the model name a caller sends to the targets that are tried in order.
+# Replace each `upstream_model` with a model id of the provider, and send one request
+# to check it: some providers answer a wrong id in a way that ends the call, so the
+# next target is not tried.
+[[routes]]
+model = "default"
+cache = true          # answers on this route are cached; false when left out
+timeout_seconds = 60  # how long each target has to answer
+targets = [
+  { provider = "openrouter", upstream_model = "first-choice-model-id" },
+  { provider = "openrouter", upstream_model = "second-choice-model-id" },
+]

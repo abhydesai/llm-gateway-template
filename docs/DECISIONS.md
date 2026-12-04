@@ -214,3 +214,13 @@ built.
   request handler sets the limit, so it holds for any provider adapter.
 - Rejected or not built: a limit per provider, a limit per caller, and one fixed limit
   in the wiring function.
+
+### 2026-12-04: a cut-off reply with no text is read as empty text
+
+- Why: in the live request through OpenRouter, a reasoning model given a small
+  `max_tokens` used all of it on reasoning and replied with `content: null` and
+  `finish_reason: "length"`. The provider answered and tokens were used, so the caller
+  gets the answer with its `finish_reason` and can raise its limit. The same holds for
+  `content_filter`.
+- Rejected or not built: counting the reply as a failed provider, and reading
+  `content: null` as empty text whatever the `finish_reason`.

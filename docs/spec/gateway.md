@@ -231,10 +231,12 @@ an unknown key is refused before the body is checked.
   failure, a 429, a 5xx, a 401, 403 or 404 from the provider, or a reply the adapter
   cannot read. A 404 moves on because the next target names another model, which the
   provider may have. A request the provider refuses as invalid (400, 413 or 422) ends
-  the call, because the next target would get the same request. An error that is not
-  one of the gateway's own ends the call too, because it is a fault in the adapter and
-  not a provider failure. When the last target fails, the caller gets that target's
-  error.
+  the call, because the next target would get the same request. Some providers answer
+  400 and not 404 to a model id they do not know, so a route whose target has a wrong
+  `upstream_model` can end with `provider_rejected_request` without reaching its next
+  target. An error that is not one of the gateway's own ends the call too, because it
+  is a fault in the adapter and not a provider failure. When the last target fails, the
+  caller gets that target's error.
 - Time limit. Each route has a `timeout_seconds`. The request handler gives each target
   that long to answer, and a target that takes longer counts as timed out. The limit
   covers the whole answer, because nothing is streamed. On a route with several targets
@@ -249,7 +251,10 @@ an unknown key is refused before the body is checked.
   the token counts in `usage`. A reply that is not JSON, or in which one of these is
   missing or of the wrong kind, is a reply the adapter cannot read: no text content, a
   `finish_reason` that is not `stop`, `length` or `content_filter`, no `usage`, or a
-  token count that is not a whole number of 0 or more. Nothing is filled in.
+  token count that is not a whole number of 0 or more. Nothing is filled in, with one
+  exception: a reply with `content: null` and a `finish_reason` of `length` or
+  `content_filter` is read as empty text. A reasoning model sends such a reply when it
+  uses all of `max_tokens` before it writes any text.
 - Cache. The route decides whether its requests are cached, with `cache` in the settings.
   On a route with the cache on, a request is looked up unless it sent
   `Cache-Control: no-cache` or `no-store`, and its answer is stored unless it sent

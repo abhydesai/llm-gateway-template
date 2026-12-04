@@ -26,3 +26,7 @@ one. Add an entry when a change is one a user of the template would notice.
   is one JSON line on standard output.
 - The gateway does not start with a `base_url` that lacks `http://` or `https://`, or
   with a key that has a space or a line break in it.
+- Uvicorn is added, and the README gives the command that starts the server.
+  `gateway.example.toml` and `.env.example` are the example settings to copy.
+- A provider's reply with no text and a `finish_reason` of `length` or `content_filter`
+  is returned as an answer with empty text, and no longer counts as a failed provider.

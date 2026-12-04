@@ -118,6 +118,19 @@ async def test_a_reply_is_read_into_the_content_the_finish_reason_and_the_tokens
     )
 
 
+@pytest.mark.parametrize("finish_reason", ["length", "content_filter"])
+async def test_a_cut_off_reply_with_no_text_is_read_as_empty_text(
+    finish_reason: str,
+) -> None:
+    # What a reasoning model sends when it uses all of `max_tokens` before it writes.
+    reply = reply_with_choice(message={"content": None}, finish_reason=finish_reason)
+
+    result = await provider_that_answers(200, reply).complete_chat(REQUEST, "upstream")
+
+    assert (result.content, result.finish_reason) == ("", finish_reason)
+    assert result.usage == TokenUsage(input_tokens=7, output_tokens=3)
+
+
 @pytest.mark.parametrize(
     ("status", "error_kind"),
     [
@@ -187,6 +200,7 @@ def reply_with_usage(**fields: object) -> dict[str, object]:
         readable_reply(choices=[]),
         readable_reply(choices="stop"),
         reply_with_choice(message={"content": None}),
+        reply_with_choice(message={"content": 7}, finish_reason="length"),
         reply_with_choice(message={"content": ["text"]}),
         reply_with_choice(message=None),
         reply_with_choice(finish_reason="tool_calls"),
