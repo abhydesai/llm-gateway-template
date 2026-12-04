@@ -11,3 +11,5 @@ one. Add an entry when a change is one a user of the template would notice.
 - The request handler falls back to the next target of a route when a provider fails.
 - The request handler refuses a caller that is over its rate limit. The limiter is a
   token bucket per caller, in memory.
+- The request handler answers a repeated request from the cache on a route with the
+  cache turned on. The cache is a dictionary with a time to live, in memory.

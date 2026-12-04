@@ -228,6 +228,8 @@ an unknown key is refused before the body is checked.
   as JSON with sorted keys.
   An answer from a later target is returned and not stored, so a cached answer always
   comes from the first target. An entry is not returned once its time to live has passed.
+  If the cache fails, the failure is logged, a failed lookup counts as a miss, a failed
+  store is skipped, and the caller still gets the response.
 - Usage. The key is checked before the body. Every request with a known key ends in
   exactly one record, also when a provider raises an error the gateway does not know, and
   a body the gateway refuses is recorded with the outcome `invalid_request`. A request
@@ -288,3 +290,4 @@ no network.
 17. Through the app, a `Cache-Control` header of `no-cache` or `no-store` has the effect
     in rule 9, and a successful response carries `X-Gateway-Cache` with `hit` or `miss`.
 18. `GET /healthz` without a key gets 200, and writes no usage record.
+19. When the cache fails, the caller still gets the answer from a provider.

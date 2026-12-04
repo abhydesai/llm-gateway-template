@@ -164,3 +164,10 @@ built.
   hide it behind a working answer.
 - Rejected or not built: treating it as a provider failure and moving to the next
   target.
+
+### 2026-12-04: a failing cache is logged and the request carries on
+
+- Why: a request must not fail because the cache failed. A failed lookup counts as a
+  miss and a failed store is skipped, so a broken cache slows the gateway down and does
+  not take it down.
+- Rejected or not built: ending the call with an error when the cache fails.

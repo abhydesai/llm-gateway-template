@@ -1,7 +1,8 @@
-"""Handles one chat request: the caller, the body, the rate limit and the targets."""
+"""Handles one chat request: caller, body, rate limit, route, cache and targets."""
 
 import logging
 
+from llm_gateway.cache_key import cache_key
 from llm_gateway.gateway_errors import (
     InvalidApiKeyError,
     InvalidRequestError,
@@ -11,7 +12,14 @@ from llm_gateway.gateway_errors import (
     ProviderTimeoutError,
     RateLimitedError,
 )
-from llm_gateway.gateway_types import CacheControl, ChatAnswer, Outcome, UsageRecord
+from llm_gateway.gateway_types import (
+    CacheControl,
+    ChatAnswer,
+    ChatResult,
+    Outcome,
+    Target,
+    UsageRecord,
+)
 from llm_gateway.parse_chat_request import parse_chat_request
 from llm_gateway.swap_points import GatewayParts
 
@@ -38,6 +46,7 @@ async def handle_chat_request(
 
     model = ""
     targets_tried = 0
+    answered_by: Target | None = None
     try:
         request = parse_chat_request(raw_body)
         model = request.model
@@ -46,15 +55,24 @@ async def handle_chat_request(
         route = parts.routes.get(model)
         if route is None:
             raise ModelNotFoundError("The model is not in the route table.")
-        for target in route.targets:
-            targets_tried += 1
-            provider = parts.providers[target.provider_name]
-            try:
-                result = await provider.complete_chat(request, target.upstream_model)
-                break
-            except MOVES_TO_THE_NEXT_TARGET:
-                if targets_tried == len(route.targets):
-                    raise
+        key = cache_key(caller.name, route.targets[0], request) if route.cache else None
+        cached = await _look_up(parts, key) if key and cache_control == "use" else None
+        if cached is not None:
+            result = cached
+        else:
+            for target in route.targets:
+                targets_tried += 1
+                provider = parts.providers[target.provider_name]
+                try:
+                    result = await provider.complete_chat(request, target.upstream_model)
+                    answered_by = target
+                    break
+                except MOVES_TO_THE_NEXT_TARGET:
+                    if targets_tried == len(route.targets):
+                        raise
+            # Only the first target's answer is stored, so a hit always comes from it.
+            if key and targets_tried == 1 and cache_control != "no-store":
+                await _store(parts, key, result)
     except Exception as error:
         await _record_usage(
             parts,
@@ -78,15 +96,15 @@ async def handle_chat_request(
             at=parts.clock.now(),
             caller_name=caller.name,
             model=model,
-            provider_name=target.provider_name,
-            upstream_model=target.upstream_model,
-            input_tokens=result.usage.input_tokens,
-            output_tokens=result.usage.output_tokens,
-            outcome="ok",
+            provider_name=answered_by.provider_name if answered_by else "",
+            upstream_model=answered_by.upstream_model if answered_by else "",
+            input_tokens=result.usage.input_tokens if answered_by else 0,
+            output_tokens=result.usage.output_tokens if answered_by else 0,
+            outcome="ok" if answered_by else "cached",
             targets_tried=targets_tried,
         ),
     )
-    return ChatAnswer(result=result, from_cache=False)
+    return ChatAnswer(result=result, from_cache=answered_by is None)
 
 
 def _outcome_of(error: Exception) -> Outcome:
@@ -97,6 +115,23 @@ def _outcome_of(error: Exception) -> Outcome:
     if isinstance(error, ModelNotFoundError):
         return "unknown_model"
     return "failed"
+
+
+async def _look_up(parts: GatewayParts, key: str) -> ChatResult | None:
+    """Look the key up. A failing cache is logged and counts as a miss."""
+    try:
+        return await parts.cache.get(key)
+    except Exception:
+        logger.exception("The cache failed on a lookup.")
+        return None
+
+
+async def _store(parts: GatewayParts, key: str, result: ChatResult) -> None:
+    """Store the answer. A failing cache is logged and does not stop the reply."""
+    try:
+        await parts.cache.put(key, result)
+    except Exception:
+        logger.exception("The cache failed to store an answer.")
 
 
 async def _record_usage(parts: GatewayParts, record: UsageRecord) -> None:

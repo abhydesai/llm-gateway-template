@@ -18,18 +18,13 @@ from llm_gateway.gateway_types import ChatAnswer, ChatResult, TokenUsage, UsageR
 from llm_gateway.handle_chat_request import handle_chat_request
 from tests.made_up_parts import (
     KNOWN_KEY,
+    PRIVATE_TEXT,
     MadeUpGateway,
     MadeUpProvider,
     RecordingRateLimiter,
     RecordingUsage,
+    chat_body,
 )
-
-PRIVATE_TEXT = "the-text-only-the-caller-wrote"
-
-
-def chat_body(**fields: object) -> bytes:
-    body = {"model": "default", "messages": [{"role": "user", "content": PRIVATE_TEXT}]}
-    return json.dumps(body | fields).encode()
 
 
 @pytest.mark.parametrize("api_key", [None, "", "a-key-nobody-has"])
@@ -43,7 +38,7 @@ async def test_a_missing_or_unknown_key_is_refused_whatever_the_body_and_reaches
         await handle_chat_request(gateway.parts, api_key, raw_body, "use")
 
     assert gateway.rate_limiter.asked_for == []
-    assert gateway.cache.keys_seen == []
+    assert (gateway.cache.keys_looked_up, gateway.cache.stored) == ([], {})
     assert gateway.provider.calls == []
     assert gateway.usage.records == []
 
@@ -123,7 +118,7 @@ async def test_a_rate_limited_request_is_refused_and_reaches_no_cache_or_provide
         await handle_chat_request(gateway.parts, KNOWN_KEY, chat_body(), "use")
 
     assert gateway.rate_limiter.asked_for == ["app-one"]
-    assert gateway.cache.keys_seen == []
+    assert (gateway.cache.keys_looked_up, gateway.cache.stored) == ([], {})
     assert gateway.provider.calls == []
     [record] = gateway.usage.records
     assert (record.outcome, record.model, record.targets_tried) == (
