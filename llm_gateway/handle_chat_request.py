@@ -60,6 +60,8 @@ async def handle_chat_request(
         if cached is not None:
             result = cached
         else:
+            # A route does not repeat a target: the settings loader refuses one that
+            # does. So calling every entry calls each target at most once.
             for target in route.targets:
                 targets_tried += 1
                 provider = parts.providers[target.provider_name]

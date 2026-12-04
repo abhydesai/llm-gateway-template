@@ -16,6 +16,8 @@ class InMemoryResponseCache:
     async def get(self, key: str) -> ChatResult | None:
         """Return the answer stored under the key, or None if there is none in time."""
         entry = self._entries.get(key)
+        # Not handled: an expired entry is not returned, but it stays in memory until
+        # the next `put`. The cache also has no limit on how many entries it holds.
         if entry is None or self._has_expired(entry[1]):
             return None
         return entry[0]
