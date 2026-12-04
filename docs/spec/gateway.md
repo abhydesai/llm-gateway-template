@@ -15,9 +15,14 @@ types and swap points, how each step decides, the errors and the rules.
 | `temperature` | Optional number. `NaN` and infinity are refused |
 | `stream` | Absent or `false` |
 
+The gateway key is sent as `Authorization: Bearer <key>`, the form the OpenAI client
+libraries send. The word `Bearer` is read in any letter case. A header in any other form
+is refused like a missing key.
+
 The response is an OpenAI `chat.completion` object with one choice. Its `model` is the
 name the caller sent, not the provider's model. Its `usage` holds `prompt_tokens`,
-`completion_tokens` and `total_tokens`.
+`completion_tokens` and `total_tokens`. Its `id` is new for every response, also for one
+answered from the cache, and its `created` is the time the response was written.
 
 A request may send a `Cache-Control` header with one of two directives. `no-cache` skips
 the cache lookup, and the fresh answer is still stored. `no-store` skips both the lookup
@@ -254,6 +259,9 @@ a provider's reply, a key or a stack trace.
 | The last target answered 429 | 429 | `provider_rate_limited` |
 | The last target timed out | 504 | `provider_timeout` |
 | The last target failed in any other way | 502 | `provider_failed` |
+
+An error that is not one of the gateway's own is answered with 502 and `provider_failed`
+too, with the same message every time. The error is logged where the gateway runs.
 
 ## Rules
 

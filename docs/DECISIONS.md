@@ -179,3 +179,15 @@ built.
   like the others, with the route named.
 - Rejected or not built: the request handler skipping a target it has already called,
   which loads the file and ignores the repeat on every request.
+
+### 2026-12-04: the gateway key is sent as `Authorization: Bearer <key>` and in no other form
+
+- Why: it is the form the OpenAI client libraries send, so an application can point one
+  at the gateway with no other change. One form is one thing to document and test.
+- Rejected or not built: also accepting the bare key, and accepting only the bare key.
+
+### 2026-12-04: an error that is not one of the gateway's own is answered as `provider_failed`
+
+- Why: the errors table keeps its rows, and a caller handles the response like any other
+  failed call. The message is the same every time, so it holds nothing the error carried.
+- Rejected or not built: a 500 with a code of its own, `internal_error`.

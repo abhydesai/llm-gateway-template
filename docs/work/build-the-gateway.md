@@ -25,7 +25,7 @@ Each step ends with `npm run check` passing.
 - [x] 4. Fallback. Proof: rules 5, 6 and 7.
 - [x] 5. The rate limiter. Proof: rules 3 and 4.
 - [x] 6. The cache. Proof: rules 8, 9 and 19.
-- [ ] 7. The HTTP endpoints and the error bodies. Proof: rules 17 and 18, and each row
+- [x] 7. The HTTP endpoints and the error bodies. Proof: rules 17 and 18, and each row
       of the errors table, through the app in process.
 - [ ] 8. The provider adapter. Proof: with `MockTransport`, the request it sends, the
       reply it reads, each provider failure in the errors table, and rule 12.
@@ -45,7 +45,9 @@ None.
 
 ## Notes for the next session
 
-Steps 1 to 6 are done. `handle_chat_request` in `llm_gateway/handle_chat_request.py`
+Steps 1 to 7 are done. `create_app` in `llm_gateway/create_app.py` serves the handler
+over HTTP, and its tests in `tests/test_create_app.py` call the app in process through
+`httpx`. `handle_chat_request` in `llm_gateway/handle_chat_request.py`
 takes every step of the request path: it finds the caller, checks the body with
 `parse_chat_request`, asks the rate limiter, looks up the route, looks in the cache,
 calls the targets in order until one answers, stores the first target's answer and
@@ -53,7 +55,10 @@ writes one usage record. The built rate limiter is `TokenBucketRateLimiter` in
 `llm_gateway/token_bucket_rate_limiter.py` and the built cache is
 `InMemoryResponseCache` in `llm_gateway/in_memory_response_cache.py`; nothing builds
 either from the settings until the wiring in step 9. The made-up parts for tests are in
-`tests/made_up_parts.py`. No runtime dependency has been added yet: add FastAPI, Uvicorn
-and `httpx` to `pyproject.toml` as each is first used. Start at step 7.
+`tests/made_up_parts.py`. FastAPI is a runtime dependency and `httpx` a development one.
+Step 8 moves `httpx` to the runtime dependencies, and Uvicorn is added in the step that
+first starts the server. `pyproject.toml` holds `opentelemetry-api` below 1.46, because
+FastAPI 0.165.1 fails on every request with 1.46.0; remove the line once FastAPI works
+with it. Start at step 8.
 
 Steps 1 to 3 were reviewed on Dec 4 2026 and the findings were fixed.

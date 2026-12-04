@@ -13,3 +13,6 @@ one. Add an entry when a change is one a user of the template would notice.
   token bucket per caller, in memory.
 - The request handler answers a repeated request from the cache on a route with the
   cache turned on. The cache is a dictionary with a time to live, in memory.
+- The HTTP app is built: `POST /v1/chat/completions`, `GET /healthz` and the error
+  bodies. The gateway key is read from `Authorization: Bearer <key>`. Nothing starts the
+  app from a settings file yet.
