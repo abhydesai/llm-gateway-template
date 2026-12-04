@@ -11,7 +11,11 @@ import pytest
 from llm_gateway.create_app import create_app
 from llm_gateway.gateway_errors import SettingsError
 from llm_gateway.gateway_settings import load_gateway_config
-from llm_gateway.gateway_wiring import build_gateway_parts, create_app_from_environment
+from llm_gateway.gateway_wiring import (
+    build_gateway_parts,
+    create_app_from_environment,
+    open_http_client,
+)
 from llm_gateway.json_log_usage_recorder import usage_logger
 
 SETTINGS = """
@@ -59,7 +63,7 @@ async def test_an_app_built_from_settings_serves_a_request_and_writes_one_usage_
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     config = load_gateway_config(write_settings(tmp_path), ENVIRONMENT)
-    network = httpx.AsyncClient(transport=httpx.MockTransport(made_up_network))
+    network = open_http_client(httpx.MockTransport(made_up_network))
     app = create_app(build_gateway_parts(config, network))
     transport = httpx.ASGITransport(app=app)
 
@@ -95,21 +99,41 @@ async def test_an_app_built_from_settings_serves_a_request_and_writes_one_usage_
     }
 
 
+async def test_the_http_client_sends_no_cookie_that_a_provider_set() -> None:
+    cookie_headers_received = []
+
+    def network_that_sets_a_cookie(request: httpx.Request) -> httpx.Response:
+        cookie_headers_received.append(request.headers.get("Cookie"))
+        return httpx.Response(200, headers={"Set-Cookie": "session=of-one-caller"})
+
+    client = open_http_client(httpx.MockTransport(network_that_sets_a_cookie))
+    async with client:
+        await client.get("https://provider.example/v1")
+        await client.get("https://provider.example/v1")
+
+    assert cookie_headers_received == [None, None]
+
+
 @pytest.fixture
 def usage_logger_as_it_was() -> Iterator[None]:
     """Undo what starting the app from the environment does to the usage logger."""
     handlers, propagate = list(usage_logger.handlers), usage_logger.propagate
+    level = usage_logger.level
     yield
     usage_logger.handlers, usage_logger.propagate = handlers, propagate
+    usage_logger.setLevel(level)
 
 
 @pytest.mark.usefixtures("usage_logger_as_it_was")
-async def test_the_app_is_built_from_the_file_and_the_keys_the_environment_names(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+async def test_the_app_from_the_environment_knows_its_caller_and_prints_one_usage_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("GATEWAY_CONFIG", str(write_settings(tmp_path)))
     for variable, key in ENVIRONMENT.items():
         monkeypatch.setenv(variable, key)
+    # The settings have no route for this model, so the request ends before a provider
+    # is called and the test needs no network.
+    body_with_an_unknown_model = CHAT_BODY | {"model": "a-model-with-no-route"}
 
     transport = httpx.ASGITransport(app=create_app_from_environment())
     async with httpx.AsyncClient(transport=transport, base_url="http://g") as client:
@@ -119,9 +143,16 @@ async def test_the_app_is_built_from_the_file_and_the_keys_the_environment_names
             json=CHAT_BODY,
             headers={"Authorization": "Bearer a-key-nobody-has"},
         )
+        from_the_caller = await client.post(
+            "/v1/chat/completions", json=body_with_an_unknown_model, headers=WITH_THE_KEY
+        )
 
     assert health.status_code == 200
     assert refused.status_code == 401
+    assert from_the_caller.status_code == 404
+    printed_lines = capsys.readouterr().out.splitlines()
+    assert len(printed_lines) == 1
+    assert json.loads(printed_lines[0])["caller_name"] == "app-one"
 
 
 @pytest.mark.usefixtures("usage_logger_as_it_was")

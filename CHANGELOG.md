@@ -24,3 +24,5 @@ one. Add an entry when a change is one a user of the template would notice.
 - The caller directory, the usage recorder and the clock are built, and
   `create_app_from_environment` builds the app from the settings file. A usage record
   is one JSON line on standard output.
+- The gateway does not start with a `base_url` that lacks `http://` or `https://`, or
+  with a key that has a space or a line break in it.

@@ -11,7 +11,12 @@ class Provider(Protocol):
     async def complete_chat(
         self, request: ChatRequest, upstream_model: str
     ) -> ChatResult:
-        """Return the provider's answer, or raise one of the provider errors."""
+        """Return the provider's answer, or raise one of the provider errors.
+
+        The request handler cancels a call that passes the route's time limit. An
+        implementation must stop when it is cancelled: an answer it returns after that
+        is accepted as if it came in time.
+        """
         ...
 
 

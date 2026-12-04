@@ -170,8 +170,8 @@ def test_a_repeated_name_stops_the_start_with_the_name_and_its_section_named(
     ("variable", "entry"),
     [("SECOND_PROVIDER_KEY", "second-provider"), ("APP_TWO_KEY", "app-two")],
 )
-@pytest.mark.parametrize("unusable_value", [None, ""])
-def test_a_missing_or_empty_environment_variable_stops_the_start_with_the_entry_named(
+@pytest.mark.parametrize("unusable_value", [None, "", "a-key\n", "a key"])
+def test_an_environment_variable_that_is_no_usable_key_stops_the_start_naming_the_entry(
     tmp_path: Path, variable: str, entry: str, unusable_value: str | None
 ) -> None:
     environment = {k: v for k, v in USABLE_ENVIRONMENT.items() if k != variable}
@@ -183,6 +183,7 @@ def test_a_missing_or_empty_environment_variable_stops_the_start_with_the_entry_
 
     assert entry in str(stopped.value)
     assert variable in str(stopped.value)
+    assert "a-key" not in str(stopped.value)
 
 
 @pytest.mark.parametrize(
@@ -204,6 +205,17 @@ def test_a_missing_or_empty_environment_variable_stops_the_start_with_the_entry_
         ("cache = true", 'cache = "false"', "default"),
         ('base_url = "https://second.example/v1"', "", "second-provider"),
         ('base_url = "https://second.example/v1"', "base_url = 7", "second-provider"),
+        (
+            'base_url = "https://second.example/v1"',
+            'base_url = "second.example/v1"',
+            "second-provider",
+        ),
+        (
+            'base_url = "https://second.example/v1"',
+            'base_url = "localhost:11434/v1"',
+            "second-provider",
+        ),
+        ('base_url = "https://second.example/v1"', 'base_url = "https://"', "second"),
         ("timeout_seconds = 12.5", "", "small"),
         ("timeout_seconds = 12.5", "timeout_seconds = 0", "small"),
         ("timeout_seconds = 12.5", 'timeout_seconds = "12.5"', "small"),

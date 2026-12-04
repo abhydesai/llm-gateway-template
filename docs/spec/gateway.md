@@ -70,8 +70,9 @@ targets = [
 The gateway does not start with a settings file it cannot use: a file that is not valid
 TOML, a missing field, a value of the wrong kind, a number that is not above zero, a
 route with no targets, a route that repeats a target, a target that names an unknown
-provider, a repeated name, a missing or empty environment variable, or two callers with
-the same key. The error names the entry.
+provider, a repeated name, a `base_url` that does not start with `http://` or
+`https://` and name a host, a missing or empty environment variable, a key with a space
+or a line break in it, or two callers with the same key. The error names the entry.
 
 ## Types
 
@@ -211,6 +212,9 @@ async def handle_chat_request(
 def parse_chat_request(raw_body: bytes) -> ChatRequest: ...
 def create_app(parts: GatewayParts) -> FastAPI: ...
 def create_app_from_environment() -> FastAPI: ...
+def open_http_client(
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> httpx.AsyncClient: ...
 ```
 
 `GatewayParts` holds the route table and one implementation of each swap point. The
@@ -235,8 +239,12 @@ an unknown key is refused before the body is checked.
   that long to answer, and a target that takes longer counts as timed out. The limit
   covers the whole answer, because nothing is streamed. On a route with several targets
   a call can take as long as the limit times the number of targets. The handler sets
-  the limit, so it holds for any implementation of `Provider`, and the `httpx` client
-  the wiring builds has no time limit of its own.
+  the limit and cancels a call that passes it, so the `httpx` client the wiring builds
+  has no time limit of its own. An implementation of `Provider` must stop when it is
+  cancelled, because an answer it returns after that is accepted.
+- The HTTP client. Every provider call goes through the one client that
+  `open_http_client` returns. It keeps no cookies, so a cookie a provider sets is not
+  sent with a later call.
 - Reading a reply. The adapter reads the first choice's text and `finish_reason`, and
   the token counts in `usage`. A reply that is not JSON, or in which one of these is
   missing or of the wrong kind, is a reply the adapter cannot read: no text content, a

@@ -1,6 +1,7 @@
 """The wiring: names the built implementation of each swap point and builds the app."""
 
 import os
+from http.cookiejar import CookieJar, DefaultCookiePolicy
 from pathlib import Path
 
 import httpx
@@ -50,8 +51,17 @@ def create_app_from_environment() -> FastAPI:
     path = Path(os.environ.get("GATEWAY_CONFIG", "gateway.toml"))
     config = load_gateway_config(path, os.environ)
     print_usage_records_to_stdout()
+    # Not handled: closing the client when the server stops. The process ends then,
+    # and its connections close with it.
+    return create_app(build_gateway_parts(config, open_http_client()))
+
+
+def open_http_client(
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> httpx.AsyncClient:
+    """Return the client every provider call goes through. A test gives a transport."""
     # No time limit on the client: the request handler sets the limit of each call from
-    # the route. Not handled: closing the client when the server stops. The process
-    # ends then, and its connections close with it.
-    http_client = httpx.AsyncClient(timeout=None)
-    return create_app(build_gateway_parts(config, http_client))
+    # the route. The cookie jar accepts no domain, so a cookie one provider reply sets
+    # is not sent with a later call, which may be for another caller.
+    no_cookies = CookieJar(policy=DefaultCookiePolicy(allowed_domains=[]))
+    return httpx.AsyncClient(timeout=None, transport=transport, cookies=no_cookies)
