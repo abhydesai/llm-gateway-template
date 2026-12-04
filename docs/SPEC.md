@@ -22,8 +22,9 @@ what it leaves out and where each would attach.
 
 ## What is built
 
-Nothing is built yet. This file describes the app as designed. Update this section in the
-change that builds a part.
+The checks, the hooks and the CI workflow are set up. No part of the gateway is built
+yet. This file describes the app as designed. Update this section in the change that
+builds a part.
 
 ## How it works
 

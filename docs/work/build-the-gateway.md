@@ -1,11 +1,10 @@
 # Build the gateway
 
-Status: planned
+Status: in progress
 
 ## What and why
 
-Build the gateway that `docs/SPEC.md` and `docs/spec/gateway.md` describe. Nothing exists
-yet beyond the documents.
+Build the gateway that `docs/SPEC.md` and `docs/spec/gateway.md` describe.
 
 ## Spec
 
@@ -16,7 +15,7 @@ yet beyond the documents.
 
 Each step ends with `npm run check` passing.
 
-- [ ] 1. Checks, hooks and CI as `docs/agents/CHECKS.md` describes, for the Python half
+- [x] 1. Checks, hooks and CI as `docs/agents/CHECKS.md` describes, for the Python half
       only, with the agent hooks for Claude Code. Then delete "Starting a new project"
       from `AGENTS.md`. Proof: `npm run check` passes on a placeholder module and test.
 - [ ] 2. Types, errors and settings. Proof: rule 15, and rule 12 for the printed form of
@@ -43,4 +42,6 @@ None.
 
 ## Notes for the next session
 
-The documents are written and nothing is built. Start at step 1.
+Step 1 is done: `npm run check` passes on a placeholder package, `llm_gateway`, and a
+placeholder test, `tests/test_package.py`. Step 2 replaces the placeholder test and adds
+FastAPI, Uvicorn and `httpx` to `pyproject.toml` as each is first used. Start at step 2.

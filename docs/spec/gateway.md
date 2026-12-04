@@ -73,46 +73,55 @@ class ChatMessage:
     role: Literal["system", "user", "assistant"]
     content: str
 
+
 class ChatRequest:
-    model: str                          # the name the caller sent
+    model: str  # the name the caller sent
     messages: tuple[ChatMessage, ...]
     max_tokens: int | None
     temperature: float | None
 
+
 class TokenUsage:
     input_tokens: int
     output_tokens: int
+
 
 class ChatResult:
     content: str
     finish_reason: Literal["stop", "length", "content_filter"]
     usage: TokenUsage
 
+
 class Caller:
     name: str
+
 
 class Target:
     provider_name: str
     upstream_model: str
 
+
 class Route:
-    model: str                          # the name a caller sends
+    model: str  # the name a caller sends
     targets: tuple[Target, ...]
     cache: bool
+
 
 class ChatAnswer:
     result: ChatResult
     from_cache: bool
 
+
 CacheControl = Literal["use", "no-cache", "no-store"]
 
+
 class UsageRecord:
-    at: float                           # from the clock
+    at: float  # from the clock
     caller_name: str
-    model: str                          # the name the caller sent, or "" (refused body)
-    provider_name: str                  # the provider that answered, or ""
-    upstream_model: str                 # that provider's model, or ""
-    input_tokens: int                   # 0 unless a provider answered this call
+    model: str  # the name the caller sent, or "" (refused body)
+    provider_name: str  # the provider that answered, or ""
+    upstream_model: str  # that provider's model, or ""
+    input_tokens: int  # 0 unless a provider answered this call
     output_tokens: int
     outcome: Literal[
         "ok", "cached", "invalid_request", "rate_limited", "unknown_model", "failed"
@@ -128,20 +137,27 @@ one is a change in that function.
 
 ```python
 class Provider(Protocol):
-    async def complete_chat(self, request: ChatRequest, upstream_model: str) -> ChatResult: ...
+    async def complete_chat(
+        self, request: ChatRequest, upstream_model: str
+    ) -> ChatResult: ...
+
 
 class CallerDirectory(Protocol):
     async def find_caller(self, api_key: str) -> Caller | None: ...
 
+
 class RateLimiter(Protocol):
     async def allow(self, caller_name: str) -> bool: ...
+
 
 class ResponseCache(Protocol):
     async def get(self, key: str) -> ChatResult | None: ...
     async def put(self, key: str, result: ChatResult) -> None: ...
 
+
 class UsageRecorder(Protocol):
     async def record(self, usage: UsageRecord) -> None: ...
+
 
 class Clock(Protocol):
     def now(self) -> float: ...
@@ -163,7 +179,9 @@ to fail, and a clock a test can set.
 
 ```python
 def load_gateway_config(path: Path, environ: Mapping[str, str]) -> GatewayConfig: ...
-def build_gateway_parts(config: GatewayConfig, http_client: httpx.AsyncClient) -> GatewayParts: ...
+def build_gateway_parts(
+    config: GatewayConfig, http_client: httpx.AsyncClient
+) -> GatewayParts: ...
 def cache_key(caller_name: str, target: Target, request: ChatRequest) -> str: ...
 async def handle_chat_request(
     parts: GatewayParts,
