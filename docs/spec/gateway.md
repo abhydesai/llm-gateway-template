@@ -1,0 +1,222 @@
+# The gateway in detail
+
+What `docs/SPEC.md` leaves out: the request and the response, the settings file, the
+types and swap points, how each step decides, the errors and the rules.
+
+## Request and response
+
+`POST /v1/chat/completions` accepts these fields and no others:
+
+| Field | Rule |
+|---|---|
+| `model` | A name in the route table |
+| `messages` | At least one. Each has a `role` of `system`, `user` or `assistant`, and a text `content` |
+| `max_tokens` | Optional, at least 1 |
+| `temperature` | Optional number |
+| `stream` | Absent or `false` |
+
+The response is an OpenAI `chat.completion` object with one choice. Its `model` is the
+name the caller sent, not the provider's model. Its `usage` holds `prompt_tokens`,
+`completion_tokens` and `total_tokens`.
+
+## Settings
+
+`gateway.toml` holds no secrets. Each key is read from the environment variable that the
+file names. The path of the file comes from `GATEWAY_CONFIG` and defaults to
+`./gateway.toml`.
+
+```toml
+[rate_limit]
+burst = 10          # requests a caller may send at once
+per_second = 1.0    # requests given back to a caller each second
+
+[cache]
+seconds_to_live = 3600
+
+[[providers]]
+name = "openrouter"
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+
+[[callers]]
+name = "example-app"
+key_env = "EXAMPLE_APP_GATEWAY_KEY"
+
+[[routes]]
+model = "default"
+targets = [
+  { provider = "openrouter", upstream_model = "first-choice-model-id" },
+  { provider = "openrouter", upstream_model = "second-choice-model-id" },
+]
+```
+
+The gateway does not start with a settings file it cannot use: a target that names an
+unknown provider, a repeated name, a missing or empty environment variable, or two
+callers with the same key. The error names the entry.
+
+## Types
+
+All are frozen dataclasses.
+
+```python
+class ChatMessage:
+    role: Literal["system", "user", "assistant"]
+    content: str
+
+class ChatRequest:
+    model: str                          # the name the caller sent
+    messages: tuple[ChatMessage, ...]
+    max_tokens: int | None
+    temperature: float | None
+
+class TokenUsage:
+    input_tokens: int
+    output_tokens: int
+
+class ChatResult:
+    content: str
+    finish_reason: Literal["stop", "length", "content_filter"]
+    usage: TokenUsage
+
+class Caller:
+    name: str
+
+class Target:
+    provider_name: str
+    upstream_model: str
+
+class UsageRecord:
+    at: float                           # from the clock
+    caller_name: str
+    model: str                          # the name the caller sent
+    provider_name: str                  # the provider that answered, or ""
+    upstream_model: str                 # that provider's model, or ""
+    input_tokens: int                   # 0 unless a provider answered this call
+    output_tokens: int
+    outcome: Literal["ok", "cached", "rate_limited", "unknown_model", "failed"]
+    targets_tried: int
+```
+
+## Swap points
+
+Each is a `typing.Protocol` with one built implementation. The request handler depends
+only on the protocols. One wiring function names the built implementations, so swapping
+one is a change in that function.
+
+```python
+class Provider(Protocol):
+    async def complete_chat(self, request: ChatRequest, upstream_model: str) -> ChatResult: ...
+
+class CallerDirectory(Protocol):
+    async def find_caller(self, api_key: str) -> Caller | None: ...
+
+class RateLimiter(Protocol):
+    async def allow(self, caller_name: str) -> bool: ...
+
+class ResponseCache(Protocol):
+    async def get(self, key: str) -> ChatResult | None: ...
+    async def put(self, key: str, result: ChatResult) -> None: ...
+
+class UsageRecorder(Protocol):
+    async def record(self, usage: UsageRecord) -> None: ...
+
+class Clock(Protocol):
+    def now(self) -> float: ...
+```
+
+| Swap point | Built implementation |
+|---|---|
+| `Provider` | One adapter for the OpenAI chat format over `httpx`, with a base URL from the settings |
+| `CallerDirectory` | Keys read from the environment at startup, compared in constant time |
+| `RateLimiter` | A token bucket per caller, in memory |
+| `ResponseCache` | A dictionary with a time to live, in memory |
+| `UsageRecorder` | One JSON line per record through Python's logger |
+| `Clock` | The machine's monotonic clock |
+
+The tests use a made-up provider whose answer is fixed by its input and which can be told
+to fail, and a clock a test can set.
+
+## Functions
+
+```python
+def load_gateway_config(path: Path, environ: Mapping[str, str]) -> GatewayConfig: ...
+def build_gateway_parts(config: GatewayConfig, http_client: httpx.AsyncClient) -> GatewayParts: ...
+def cache_key(caller_name: str, target: Target, request: ChatRequest) -> str: ...
+async def handle_chat_request(
+    parts: GatewayParts, api_key: str | None, request: ChatRequest
+) -> ChatResult: ...
+def create_app(parts: GatewayParts) -> FastAPI: ...
+def create_app_from_environment() -> FastAPI: ...
+```
+
+`GatewayParts` holds the route table and one implementation of each swap point.
+
+## How each step decides
+
+- Rate limit. A caller's bucket starts full at `burst`. It gains `per_second` requests
+  for each second on the clock, up to `burst`. A request is allowed when the bucket holds
+  at least one, and takes one. A request answered from the cache takes one too, because
+  the limit is checked first.
+- Fallback. A provider failure moves to the next target: a timeout, a connection
+  failure, a 429, a 5xx, a 401 or 403 from the provider, or a reply the adapter cannot
+  read. A request the provider refuses as invalid (400, 404, 413 or 422) ends the call,
+  because the next target would get the same request. When the last target fails, the
+  caller gets that target's error.
+- Cache. Only a request whose `temperature` is exactly 0 is looked up or stored. The key
+  is a SHA-256 hash over the caller's name, the first target, the messages and
+  `max_tokens`, written as JSON with sorted keys. An answer from a later target is
+  returned and not stored, so a cached answer always comes from the first target. An
+  entry is not returned once its time to live has passed.
+- Usage. Every request with a valid body and a known key ends in exactly one record. A
+  request refused for its body or its key writes none, because it has no caller to
+  record. A record never holds message content. If the recorder fails, the failure is
+  logged and the caller still gets the response.
+
+## Errors
+
+Every error body is `{"error": {"code": "...", "message": "..."}}`. A message never holds
+a provider's reply, a key or a stack trace.
+
+| Cause | Status | `code` |
+|---|---|---|
+| Missing or unknown gateway key | 401 | `invalid_api_key` |
+| A body the gateway does not support | 400 | `invalid_request` |
+| A model that is not in the route table | 404 | `model_not_found` |
+| The caller is over its rate limit | 429 | `rate_limited` |
+| The provider refused the request as invalid | 400 | `provider_rejected_request` |
+| The last target answered 429 | 429 | `provider_rate_limited` |
+| The last target timed out | 504 | `provider_timeout` |
+| The last target failed in any other way | 502 | `provider_failed` |
+
+## Rules
+
+Each rule is one or more tests. The tests use made-up parts or `httpx.MockTransport`, and
+no network.
+
+1. A request with a missing or unknown key gets 401. It reaches no rate limiter, cache
+   or provider, and writes no usage record.
+2. Every request with a valid body and a known key writes exactly one usage record,
+   whose outcome says how the call ended.
+3. A rate-limited request gets 429 and reaches neither the cache nor a provider.
+4. A caller with a burst of N is allowed N requests at one instant and refused the
+   next. After `1 / per_second` seconds on the clock, one more is allowed. One caller's
+   requests do not use another caller's bucket.
+5. Fallback calls each target at most once, in the order of the route, and stops at the
+   first answer.
+6. A request the provider refuses as invalid is not sent to the next target.
+7. When every target fails, the caller gets the last target's error and the record's
+   outcome is `failed`.
+8. The same request sent twice with `temperature` 0 calls a provider once. The second
+   response equals the first, and its record's outcome is `cached`.
+9. A change of caller, model, messages or `max_tokens` misses the cache. A request
+   without `temperature` 0 is neither looked up nor stored. An answer from a later
+   target is not stored. An entry past its time to live is not returned.
+10. A model that is not in the route table gets 404, and no provider is called.
+11. A body with an unsupported field, or with `stream: true`, gets 400 with the field
+    named, and no provider is called.
+12. A provider's key does not appear in a response, a log line or the printed form of
+    the settings. A caller's gateway key is not sent to a provider.
+13. No usage record holds message content.
+14. When the usage recorder fails, the caller still gets the response.
+15. A settings file the gateway cannot use stops the start, with the entry named.
+16. The request handler runs with a test's own implementation of every swap point.

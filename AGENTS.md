@@ -20,15 +20,6 @@ If `docs/SPEC.md` is still empty, do these first, in order:
 5. Set up the checks, hooks and CI as described in `docs/agents/CHECKS.md`.
 6. Delete this section.
 
-## Wider context
-
-What lies outside this repo that a change here must respect: the organization the
-project belongs to, its rules and earlier decisions, related projects. Each is listed
-below as a path or a URL with a line on what it holds. Read what the change needs from
-them, and if the change would go against one, stop and ask.
-
-- Filled in when the project starts.
-
 ## Before a change
 
 - Read `docs/SPEC.md`, and open only the area files it links to that the change needs.
@@ -55,6 +46,7 @@ them, and if the change would go against one, stop and ask.
   doesn't suit this project, ask first.
 - Review the change as described in `docs/agents/REVIEW.md` and fix the findings.
 - Follow `docs/agents/IMPROVE.md`.
+- Update `CHANGELOG.md` when the change is one a user of the project would notice.
 - Close the work's file in `docs/work/`: move what lasts into `docs/SPEC.md` and
   `docs/DECISIONS.md`, then delete it.
 

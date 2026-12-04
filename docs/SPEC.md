@@ -1,7 +1,6 @@
 # Spec
 
-How the whole app works. Fill this in when the repo is started from the template, and
-update it in the same change that alters how the app works.
+How the whole app works. Update it in the same change that alters how the app works.
 
 ## Keeping this file short
 
@@ -11,11 +10,83 @@ a link to that file. A reader starts here and opens only the area files the task
 
 ## What the app does
 
+`llm-gateway-template` is a small HTTP service that a team's applications call instead of
+calling model providers directly. An application sends a chat request in the OpenAI chat
+format with its own gateway key. The gateway checks the key, applies a rate limit, picks a
+provider, and returns the answer in the same format. It writes one usage record for every
+call.
+
+The project is a template. Someone starts from it and changes it for their own use, so it
+builds little, puts each part that differs between uses behind a swap point, and lists
+what it leaves out and where each would attach.
+
+## What is built
+
+Nothing is built yet. This file describes the app as designed. Update this section in the
+change that builds a part.
+
 ## How it works
 
-The main parts of the app and how they connect. An architecture diagram of the app goes
-here, with its file in `docs/images/`.
+One request to `POST /v1/chat/completions` takes this path:
+
+1. The endpoint checks the body. A field it does not support, or `stream: true`, is
+   refused with the field named.
+2. Callers. The gateway key in the `Authorization` header is looked up. An unknown key
+   is refused, and nothing further runs.
+3. Rate limit. Each caller has a token bucket that counts requests. A caller over its
+   limit is refused, and the request reaches neither the cache nor a provider.
+4. Route. The model name in the request is looked up in the route table, which gives an
+   ordered list of targets. A target is a provider and that provider's model.
+5. Cache. A request with `temperature` 0 is looked up in the cache. A hit is returned
+   without calling a provider.
+6. Providers. The first target is called. If the provider fails, the next target gets
+   one attempt, and so on to the end of the list. A request the provider refuses as
+   invalid is not sent to the next target.
+7. An answer from the first target to a request with `temperature` 0 is stored in the
+   cache.
+8. Usage. One record is written with the caller, the model, the provider, the token
+   counts and how the call ended.
+
+The types, the swap points, the settings file, the errors and the rules are in
+`docs/spec/gateway.md`.
+
+## Features
+
+| Feature | Kind |
+|---|---|
+| `POST /v1/chat/completions` in the OpenAI chat format, text messages, not streamed | Core |
+| A gateway key per calling application | Core |
+| A route table from the model name a caller sends to an ordered list of targets | Core |
+| One provider adapter for any server that speaks the OpenAI chat format, with a base URL that can be set | Core |
+| A usage record for every call, written as one JSON log line | Core |
+| One error shape, with provider errors mapped to fixed statuses | Core |
+| Fallback to the next target when a provider fails | Extra |
+| A rate limit per caller | Extra |
+| A response cache with a time to live | Extra |
+
+## Not built, and where each attaches
+
+| Feature | Where it attaches |
+|---|---|
+| Streaming | A second method on `Provider`, and a branch in the endpoint where `stream: true` is refused today |
+| A provider with another wire format, such as Anthropic's | A new class that implements `Provider`, named in the wiring function |
+| Tool calls, images, structured output and other request fields | Fields on `ChatRequest` and `ChatMessage`, and the translation in the provider adapter |
+| Embeddings and other endpoints | A new endpoint and a new method on `Provider` |
+| Retries of the same target | Inside the provider adapter |
+| A circuit breaker that skips a failing provider | In the fallback loop, before a target is called |
+| Limits in tokens per minute, and spending budgets | A second implementation of `RateLimiter`, fed by the usage records |
+| Cost in money | A price table applied to a usage record when it is written |
+| A usage store that can be queried | A new implementation of `UsageRecorder` |
+| A cache or a rate limit shared by several copies of the gateway | New implementations of `ResponseCache` and `RateLimiter` over a shared store |
+| A cache that matches similar prompts | A new implementation of `ResponseCache` |
+| Key creation and rotation, single sign-on | A new implementation of `CallerDirectory` |
+| Which models a caller may use | A field on `Caller`, checked after the route is found |
+| Redaction and content rules | Before and after the provider call in the request handler |
+| Metrics and tracing | Middleware where the app is created |
+| A health endpoint | A new route where the app is created |
+| Settings reloaded without a restart | Where the settings are loaded at startup |
+| A container, TLS and deployment | Outside the package, around the command that starts the server |
 
 ## Areas
 
-One entry per area: a short summary, and a link to its file in `docs/spec/` if it has one.
+- Gateway: the request path in detail. `docs/spec/gateway.md`.
