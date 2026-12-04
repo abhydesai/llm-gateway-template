@@ -27,6 +27,8 @@ change that builds a part.
 
 ## How it works
 
+![The path of one request through the gateway](images/architecture.svg)
+
 One request to `POST /v1/chat/completions` takes this path:
 
 1. Callers. The gateway key in the `Authorization` header is looked up. An unknown key

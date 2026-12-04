@@ -7,6 +7,12 @@ It is a template, not a finished product. It builds the least that makes a gatew
 puts each part that differs between uses behind a swap point, and lists what it leaves out
 and where each would attach.
 
+## How it works
+
+![The path of one request through the gateway](docs/images/architecture.svg)
+
+A request passes each step in order. The steps are described in `docs/SPEC.md`.
+
 ## Status
 
 The spec is written and nothing is built yet. `docs/SPEC.md` says what the gateway does,

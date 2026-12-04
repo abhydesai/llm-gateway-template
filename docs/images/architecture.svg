@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 776" width="960" height="776"
+     role="img" aria-labelledby="title desc">
+  <title id="title">The path of one request through the gateway</title>
+  <desc id="desc">A calling application sends a chat request. Inside the gateway it passes
+    the callers step, the body check, the rate limit, the route, the cache and the
+    providers, and ends at the usage record. The first four steps can refuse the request.
+    Five steps sit behind swap points, and two of those use the clock.</desc>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7"
+            markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f2937"/>
+    </marker>
+    <marker id="arrow-refuse" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7"
+            markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrow-hit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7"
+            markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#059669"/>
+    </marker>
+    <style>
+      text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+             fill: #111827; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .name { font-size: 14px; font-weight: 600; text-anchor: middle; }
+      .what { font-size: 12px; fill: #4b5563; text-anchor: middle; }
+      .small { font-size: 11px; fill: #4b5563; }
+      .box { fill: #ffffff; stroke: #1f2937; stroke-width: 1.5; }
+      .flow { stroke: #1f2937; stroke-width: 1.5; fill: none; }
+      .swap { fill: #eef2ff; stroke: #6366f1; stroke-width: 1.2; }
+      .swap-name { font-size: 12px; fill: #3730a3; text-anchor: middle; }
+      .swap-link { stroke: #6366f1; stroke-width: 1.2; stroke-dasharray: 3 3; }
+      .refuse { fill: #fef2f2; stroke: #dc2626; stroke-width: 1.2; }
+      .refuse-flow { stroke: #dc2626; stroke-width: 1.5; }
+      .refuse-status { font-size: 12px; font-weight: 600; fill: #991b1b;
+                       text-anchor: middle; }
+      .refuse-code { font-size: 11px; fill: #991b1b; text-anchor: middle; }
+      .hit { fill: #ecfdf5; stroke: #059669; stroke-width: 1.2; }
+      .hit-flow { stroke: #059669; stroke-width: 1.5; }
+      .hit-name { font-size: 12px; font-weight: 600; fill: #065f46; text-anchor: middle; }
+      .hit-what { font-size: 11px; fill: #065f46; text-anchor: middle; }
+      .provider { fill: #fff7ed; stroke: #ea580c; stroke-width: 1.5; }
+    </style>
+  </defs>
+
+  <rect width="960" height="776" fill="#ffffff"/>
+
+  <!-- The calling application -->
+  <rect class="box" x="265" y="24" width="240" height="56" rx="8"/>
+  <text class="name" x="385" y="48">Calling application</text>
+  <text class="what" x="385" y="66">OpenAI chat format, its own gateway key</text>
+  <line class="flow" x1="385" y1="80" x2="385" y2="158" marker-end="url(#arrow)"/>
+  <text class="mono" x="397" y="110" font-size="12">POST /v1/chat/completions</text>
+
+  <!-- The gateway -->
+  <rect x="30" y="130" width="680" height="542" rx="12" fill="#f6f8fa" stroke="#d0d7de"
+        stroke-width="1.5"/>
+  <text x="50" y="154" font-size="13" font-weight="600" fill="#4b5563">Gateway</text>
+
+  <!-- Steps -->
+  <rect class="box" x="250" y="160" width="270" height="56" rx="8"/>
+  <text class="name" x="385" y="184">Callers</text>
+  <text class="what" x="385" y="202">the gateway key is looked up</text>
+  <line class="flow" x1="385" y1="216" x2="385" y2="230" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="250" y="232" width="270" height="56" rx="8"/>
+  <text class="name" x="385" y="256">Body check</text>
+  <text class="what" x="385" y="274">supported fields only, not streamed</text>
+  <line class="flow" x1="385" y1="288" x2="385" y2="302" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="250" y="304" width="270" height="56" rx="8"/>
+  <text class="name" x="385" y="328">Rate limit</text>
+  <text class="what" x="385" y="346">a token bucket per caller</text>
+  <line class="flow" x1="385" y1="360" x2="385" y2="374" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="250" y="376" width="270" height="56" rx="8"/>
+  <text class="name" x="385" y="400">Route</text>
+  <text class="what" x="385" y="418">model name to an ordered list of targets</text>
+  <line class="flow" x1="385" y1="432" x2="385" y2="446" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="250" y="448" width="270" height="56" rx="8"/>
+  <text class="name" x="385" y="472">Cache</text>
+  <text class="what" x="385" y="490">looked up and stored when the route caches</text>
+  <line class="flow" x1="385" y1="504" x2="385" y2="518" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="250" y="520" width="270" height="56" rx="8"/>
+  <text class="name" x="385" y="544">Providers</text>
+  <text class="what" x="385" y="562">one attempt per target, in order</text>
+  <line class="flow" x1="385" y1="576" x2="385" y2="590" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="250" y="592" width="270" height="56" rx="8"/>
+  <text class="name" x="385" y="616">Usage</text>
+  <text class="what" x="385" y="634">one record per request with a known key</text>
+  <line class="flow" x1="385" y1="648" x2="385" y2="702" marker-end="url(#arrow)"/>
+
+  <!-- Swap points -->
+  <rect class="swap" x="50" y="174" width="170" height="28" rx="14"/>
+  <text class="swap-name mono" x="135" y="192">CallerDirectory</text>
+  <line class="swap-link" x1="220" y1="188" x2="250" y2="188"/>
+
+  <rect class="swap" x="50" y="318" width="170" height="28" rx="14"/>
+  <text class="swap-name mono" x="135" y="336">RateLimiter</text>
+  <line class="swap-link" x1="220" y1="332" x2="250" y2="332"/>
+
+  <rect class="swap" x="90" y="390" width="90" height="28" rx="14"/>
+  <text class="swap-name mono" x="135" y="408">Clock</text>
+  <line class="swap-link" x1="135" y1="346" x2="135" y2="390"/>
+  <line class="swap-link" x1="135" y1="418" x2="135" y2="462"/>
+
+  <rect class="swap" x="50" y="462" width="170" height="28" rx="14"/>
+  <text class="swap-name mono" x="135" y="480">ResponseCache</text>
+  <line class="swap-link" x1="220" y1="476" x2="250" y2="476"/>
+
+  <rect class="swap" x="50" y="534" width="170" height="28" rx="14"/>
+  <text class="swap-name mono" x="135" y="552">Provider</text>
+  <line class="swap-link" x1="220" y1="548" x2="250" y2="548"/>
+
+  <rect class="swap" x="50" y="606" width="170" height="28" rx="14"/>
+  <text class="swap-name mono" x="135" y="624">UsageRecorder</text>
+  <line class="swap-link" x1="220" y1="620" x2="250" y2="620"/>
+
+  <!-- Refusals -->
+  <line class="refuse-flow" x1="520" y1="188" x2="564" y2="188"
+        marker-end="url(#arrow-refuse)"/>
+  <rect class="refuse" x="566" y="168" width="130" height="40" rx="6"/>
+  <text class="refuse-status" x="631" y="185">401</text>
+  <text class="refuse-code mono" x="631" y="200">invalid_api_key</text>
+
+  <line class="refuse-flow" x1="520" y1="260" x2="564" y2="260"
+        marker-end="url(#arrow-refuse)"/>
+  <rect class="refuse" x="566" y="240" width="130" height="40" rx="6"/>
+  <text class="refuse-status" x="631" y="257">400</text>
+  <text class="refuse-code mono" x="631" y="272">invalid_request</text>
+
+  <line class="refuse-flow" x1="520" y1="332" x2="564" y2="332"
+        marker-end="url(#arrow-refuse)"/>
+  <rect class="refuse" x="566" y="312" width="130" height="40" rx="6"/>
+  <text class="refuse-status" x="631" y="329">429</text>
+  <text class="refuse-code mono" x="631" y="344">rate_limited</text>
+
+  <line class="refuse-flow" x1="520" y1="404" x2="564" y2="404"
+        marker-end="url(#arrow-refuse)"/>
+  <rect class="refuse" x="566" y="384" width="130" height="40" rx="6"/>
+  <text class="refuse-status" x="631" y="401">404</text>
+  <text class="refuse-code mono" x="631" y="416">model_not_found</text>
+
+  <!-- A cache hit -->
+  <line class="hit-flow" x1="520" y1="476" x2="564" y2="476" marker-end="url(#arrow-hit)"/>
+  <rect class="hit" x="566" y="456" width="130" height="40" rx="6"/>
+  <text class="hit-name" x="631" y="473">cache hit</text>
+  <text class="hit-what" x="631" y="488">no provider is called</text>
+
+  <!-- Model providers -->
+  <text x="840" y="486" font-size="13" font-weight="600" text-anchor="middle">Model
+    providers</text>
+  <rect class="provider" x="750" y="498" width="180" height="40" rx="8"/>
+  <text class="name" x="840" y="523" font-size="13">first target</text>
+  <rect class="provider" x="750" y="552" width="180" height="40" rx="8"/>
+  <text class="name" x="840" y="577" font-size="13">next target</text>
+  <line class="flow" x1="520" y1="540" x2="748" y2="518" marker-end="url(#arrow)"/>
+  <line class="flow" x1="520" y1="556" x2="748" y2="572" stroke-dasharray="5 4"
+        marker-end="url(#arrow)"/>
+  <text class="small" x="632" y="590" text-anchor="middle">if the first fails</text>
+  <text class="small" x="840" y="612" text-anchor="middle">if the last target fails,</text>
+  <text class="small" x="840" y="627" text-anchor="middle">the caller gets its error</text>
+
+  <!-- The response -->
+  <rect class="box" x="265" y="704" width="240" height="48" rx="8"/>
+  <text class="name" x="385" y="725">Response</text>
+  <text class="what" x="385" y="742">from the cache or a provider</text>
+
+  <!-- Legend -->
+  <rect class="swap" x="560" y="700" width="24" height="14" rx="7"/>
+  <text class="small" x="592" y="711">swap point: a protocol with one built implementation</text>
+  <rect class="refuse" x="560" y="724" width="24" height="14" rx="3"/>
+  <text class="small" x="592" y="735">refusal: returned to the caller with this status and code</text>
+</svg>
