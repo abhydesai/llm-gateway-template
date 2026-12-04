@@ -247,6 +247,18 @@ def test_a_settings_file_that_is_missing_stops_the_start_with_the_file_named(
     assert "gateway.example.toml" in str(stopped.value)
 
 
+def test_a_settings_file_that_is_not_utf_8_text_stops_the_start_with_the_file_named(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "gateway.toml"
+    path.write_bytes(b"[rate_limit]\nburst = 10  # \xff\n")
+
+    with pytest.raises(SettingsError) as stopped:
+        load_gateway_config(path, USABLE_ENVIRONMENT)
+
+    assert str(path) in str(stopped.value)
+
+
 def test_a_settings_file_that_is_not_valid_toml_stops_the_start_with_the_file_named(
     tmp_path: Path,
 ) -> None:

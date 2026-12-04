@@ -43,7 +43,7 @@ async def test_an_answer_is_a_chat_completion_with_the_model_name_the_caller_sen
     assert response.status_code == 200
     body = response.json()
     assert isinstance(body.pop("id"), str)
-    assert isinstance(body.pop("created"), int)
+    assert body.pop("created") == int(gateway.clock.time_of_day.timestamp())
     assert body == {
         "object": "chat.completion",
         "model": "other-name",
@@ -150,15 +150,15 @@ async def test_healthz_answers_ok_without_a_key_and_reaches_no_part() -> None:
 
 
 @pytest.mark.parametrize(
-    ("method", "path", "status", "code"),
+    ("method", "path", "status", "code", "allow"),
     [
-        ("GET", "/v1/models", 404, "not_found"),
-        ("GET", CHAT_PATH, 405, "method_not_allowed"),
-        ("POST", "/healthz", 405, "method_not_allowed"),
+        ("GET", "/v1/models", 404, "not_found", None),
+        ("GET", CHAT_PATH, 405, "method_not_allowed", "POST"),
+        ("POST", "/healthz", 405, "method_not_allowed", "GET"),
     ],
 )
 async def test_a_path_or_method_the_gateway_does_not_serve_gets_the_error_shape(
-    method: str, path: str, status: int, code: str
+    method: str, path: str, status: int, code: str, allow: str | None
 ) -> None:
     gateway = MadeUpGateway()
 
@@ -169,6 +169,8 @@ async def test_a_path_or_method_the_gateway_does_not_serve_gets_the_error_shape(
     assert set(response.json()) == {"error"}
     assert response.json()["error"]["code"] == code
     assert isinstance(response.json()["error"]["message"], str)
+    # A 405 names the methods the path takes, as HTTP asks.
+    assert response.headers.get("Allow") == allow
     assert gateway.usage.records == []
 
 

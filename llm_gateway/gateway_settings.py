@@ -49,7 +49,7 @@ class GatewayConfig:
 def load_gateway_config(path: Path, environ: Mapping[str, str]) -> GatewayConfig:
     """Read the settings file at `path`, or raise SettingsError naming the entry."""
     try:
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         raise SettingsError(
             f"{path}: the file is missing or cannot be read. "

@@ -52,8 +52,8 @@ curl http://127.0.0.1:8000/v1/chat/completions \
 
 The answer is in the same format. An application that uses an OpenAI client library
 can point its base URL at `http://127.0.0.1:8000/v1` and use the gateway key as its API
-key. Each request with a known key writes one usage record, as a JSON line on standard
-output.
+key. Each chat request with a known key writes one usage record, as a JSON line on
+standard output.
 
 The gateway does not stream, and it refuses a request field it does not support with
 the field named. `docs/spec/gateway.md` lists the fields, the headers and the errors.

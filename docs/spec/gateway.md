@@ -267,9 +267,9 @@ an unknown key is refused before the body is checked.
   comes from the first target. An entry is not returned once its time to live has passed.
   If the cache fails, the failure is logged, a failed lookup counts as a miss, a failed
   store is skipped, and the caller still gets the response.
-- Usage. The key is checked before the body. Every request with a known key ends in
-  exactly one record, also when a provider raises an error the gateway does not know, and
-  a body the gateway refuses is recorded with the outcome `invalid_request`. A request
+- Usage. The key is checked before the body. Every chat request with a known key ends
+  in exactly one record, also when a provider raises an error the gateway does not know,
+  and a body the gateway refuses is recorded with the outcome `invalid_request`. A request
   with a missing or unknown key writes none, because it has no caller to record. A record
   never holds message content. If the recorder fails, the failure is logged and the
   caller still gets the response. The built recorder logs each record as one JSON line
@@ -306,8 +306,8 @@ no network.
 
 1. A request with a missing or unknown key gets 401, whatever its body holds. It reaches
    no rate limiter, cache or provider, and writes no usage record.
-2. Every request with a known key writes exactly one usage record, whose outcome says
-   how the call ended.
+2. Every chat request with a known key writes exactly one usage record, whose outcome
+   says how the call ended.
 3. A rate-limited request gets 429 and reaches neither the cache nor a provider.
 4. A caller with a burst of N is allowed N requests at one instant and refused the
    next. After `1 / per_second` seconds on the clock, one more is allowed. One caller's

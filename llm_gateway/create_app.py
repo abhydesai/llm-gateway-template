@@ -2,8 +2,9 @@
 
 import json
 import logging
-import time
 import uuid
+from collections.abc import Mapping
+from datetime import datetime
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -64,7 +65,7 @@ def create_app(parts: GatewayParts) -> FastAPI:
             )
             return _error_response(ProviderFailedError("The provider failed."))
         return JSONResponse(
-            _chat_completion(answer, raw_body),
+            _chat_completion(answer, raw_body, parts.clock.utc_now()),
             headers={"X-Gateway-Cache": "hit" if answer.from_cache else "miss"},
         )
 
@@ -76,8 +77,12 @@ def create_app(parts: GatewayParts) -> FastAPI:
 
     @app.exception_handler(405)
     async def method_not_allowed(request: Request, error: Exception) -> JSONResponse:
+        # The router's error carries the `Allow` header that HTTP asks for on a 405.
         return _error_body(
-            405, "method_not_allowed", "The path does not take this method."
+            405,
+            "method_not_allowed",
+            "The path does not take this method.",
+            headers=getattr(error, "headers", None),
         )
 
     return app
@@ -121,20 +126,22 @@ def _error_response(error: GatewayError) -> JSONResponse:
     return _error_body(error.status, error.code, message)
 
 
-def _error_body(status: int, code: str, message: str) -> JSONResponse:
+def _error_body(
+    status: int, code: str, message: str, headers: Mapping[str, str] | None = None
+) -> JSONResponse:
     body = {"error": {"code": code, "message": message}}
-    return JSONResponse(body, status_code=status)
+    return JSONResponse(body, status_code=status, headers=headers)
 
 
-def _chat_completion(answer: ChatAnswer, raw_body: bytes) -> dict[str, object]:
+def _chat_completion(
+    answer: ChatAnswer, raw_body: bytes, created: datetime
+) -> dict[str, object]:
     """Write the answer as an OpenAI `chat.completion` object."""
     result = answer.result
     return {
         "id": f"chatcmpl-{uuid.uuid4().hex}",
         "object": "chat.completion",
-        # The wall clock, because `created` is a date. The gateway's own clock is
-        # monotonic and only measures time passed.
-        "created": int(time.time()),
+        "created": int(created.timestamp()),
         # The name the caller sent, not the provider's model. The handler answered, so
         # the body is a JSON object with a model.
         "model": json.loads(raw_body)["model"],
