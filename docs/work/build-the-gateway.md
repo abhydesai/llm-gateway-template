@@ -18,7 +18,7 @@ Each step ends with `npm run check` passing.
 - [x] 1. Checks, hooks and CI as `docs/agents/CHECKS.md` describes, for the Python half
       only, with the agent hooks for Claude Code. Then delete "Starting a new project"
       from `AGENTS.md`. Proof: `npm run check` passes on a placeholder module and test.
-- [ ] 2. Types, errors and settings. Proof: rule 15, and rule 12 for the printed form of
+- [x] 2. Types, errors and settings. Proof: rule 15, and rule 12 for the printed form of
       the settings.
 - [ ] 3. The request handler with made-up parts: callers, the body check, route, one
       provider call, usage record. Proof: rules 1, 2, 10, 11, 13, 14 and 16.
@@ -42,6 +42,9 @@ None.
 
 ## Notes for the next session
 
-Step 1 is done: `npm run check` passes on a placeholder package, `llm_gateway`, and a
-placeholder test, `tests/test_package.py`. Step 2 replaces the placeholder test and adds
-FastAPI, Uvicorn and `httpx` to `pyproject.toml` as each is first used. Start at step 2.
+Steps 1 and 2 are done. The types are in `llm_gateway/gateway_types.py`, the errors in
+`llm_gateway/gateway_errors.py` and the settings in `llm_gateway/gateway_settings.py`,
+with the tests for rules 15 and 12 in `tests/test_gateway_settings.py`. No dependency
+has been added yet: add FastAPI, Uvicorn and `httpx` to `pyproject.toml` as each is first
+used. The request handler in step 3 is async, so its tests need a way to run async
+code. Start at step 3.
