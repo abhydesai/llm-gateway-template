@@ -29,23 +29,27 @@ change that builds a part.
 
 One request to `POST /v1/chat/completions` takes this path:
 
-1. The endpoint checks the body. A field it does not support, or `stream: true`, is
-   refused with the field named.
-2. Callers. The gateway key in the `Authorization` header is looked up. An unknown key
+1. Callers. The gateway key in the `Authorization` header is looked up. An unknown key
    is refused, and nothing further runs.
+2. The body is checked. A field the gateway does not support, or `stream: true`, is
+   refused with the field named.
 3. Rate limit. Each caller has a token bucket that counts requests. A caller over its
    limit is refused, and the request reaches neither the cache nor a provider.
 4. Route. The model name in the request is looked up in the route table, which gives an
    ordered list of targets. A target is a provider and that provider's model.
-5. Cache. A request with `temperature` 0 is looked up in the cache. A hit is returned
-   without calling a provider.
+5. Cache. If the route has the cache turned on, the request is looked up in the cache. A
+   hit is returned without calling a provider. A request can skip the cache with a
+   `Cache-Control` header.
 6. Providers. The first target is called. If the provider fails, the next target gets
    one attempt, and so on to the end of the list. A request the provider refuses as
    invalid is not sent to the next target.
-7. An answer from the first target to a request with `temperature` 0 is stored in the
-   cache.
+7. An answer from the first target is stored in the cache, if the route has the cache
+   turned on and the request did not send `Cache-Control: no-store`.
 8. Usage. One record is written with the caller, the model, the provider, the token
    counts and how the call ended.
+
+`GET /healthz` answers 200 without a key, so someone running the gateway can see that it
+started. It takes none of the steps above.
 
 The types, the swap points, the settings file, the errors and the rules are in
 `docs/spec/gateway.md`.
@@ -62,7 +66,8 @@ The types, the swap points, the settings file, the errors and the rules are in
 | One error shape, with provider errors mapped to fixed statuses | Core |
 | Fallback to the next target when a provider fails | Extra |
 | A rate limit per caller | Extra |
-| A response cache with a time to live | Extra |
+| A response cache with a time to live, turned on per route | Extra |
+| `GET /healthz`, which answers 200 without a key | Extra |
 
 ## Not built, and where each attaches
 
@@ -83,7 +88,6 @@ The types, the swap points, the settings file, the errors and the rules are in
 | Which models a caller may use | A field on `Caller`, checked after the route is found |
 | Redaction and content rules | Before and after the provider call in the request handler |
 | Metrics and tracing | Middleware where the app is created |
-| A health endpoint | A new route where the app is created |
 | Settings reloaded without a restart | Where the settings are loaded at startup |
 | A container, TLS and deployment | Outside the package, around the command that starts the server |
 

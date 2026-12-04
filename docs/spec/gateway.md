@@ -19,6 +19,15 @@ The response is an OpenAI `chat.completion` object with one choice. Its `model` 
 name the caller sent, not the provider's model. Its `usage` holds `prompt_tokens`,
 `completion_tokens` and `total_tokens`.
 
+A request may send a `Cache-Control` header with one of two directives. `no-cache` skips
+the cache lookup, and the fresh answer is still stored. `no-store` skips both the lookup
+and the store, and wins if both are sent. Any other directive is ignored. A successful
+response carries an `X-Gateway-Cache` header: `hit` when the answer came from the cache,
+`miss` when it came from a provider.
+
+`GET /healthz` answers 200 with the body `{"status": "ok"}`. It needs no key, calls no
+provider, takes nothing from a rate limit and writes no usage record.
+
 ## Settings
 
 `gateway.toml` holds no secrets. Each key is read from the environment variable that the
@@ -44,6 +53,7 @@ key_env = "EXAMPLE_APP_GATEWAY_KEY"
 
 [[routes]]
 model = "default"
+cache = true        # answers on this route are cached; false when left out
 targets = [
   { provider = "openrouter", upstream_model = "first-choice-model-id" },
   { provider = "openrouter", upstream_model = "second-choice-model-id" },
@@ -85,15 +95,28 @@ class Target:
     provider_name: str
     upstream_model: str
 
+class Route:
+    model: str                          # the name a caller sends
+    targets: tuple[Target, ...]
+    cache: bool
+
+class ChatAnswer:
+    result: ChatResult
+    from_cache: bool
+
+CacheControl = Literal["use", "no-cache", "no-store"]
+
 class UsageRecord:
     at: float                           # from the clock
     caller_name: str
-    model: str                          # the name the caller sent
+    model: str                          # the name the caller sent, or "" (refused body)
     provider_name: str                  # the provider that answered, or ""
     upstream_model: str                 # that provider's model, or ""
     input_tokens: int                   # 0 unless a provider answered this call
     output_tokens: int
-    outcome: Literal["ok", "cached", "rate_limited", "unknown_model", "failed"]
+    outcome: Literal[
+        "ok", "cached", "invalid_request", "rate_limited", "unknown_model", "failed"
+    ]
     targets_tried: int
 ```
 
@@ -143,13 +166,19 @@ def load_gateway_config(path: Path, environ: Mapping[str, str]) -> GatewayConfig
 def build_gateway_parts(config: GatewayConfig, http_client: httpx.AsyncClient) -> GatewayParts: ...
 def cache_key(caller_name: str, target: Target, request: ChatRequest) -> str: ...
 async def handle_chat_request(
-    parts: GatewayParts, api_key: str | None, request: ChatRequest
-) -> ChatResult: ...
+    parts: GatewayParts,
+    api_key: str | None,
+    raw_body: bytes,
+    cache_control: CacheControl,
+) -> ChatAnswer: ...
+def parse_chat_request(raw_body: bytes) -> ChatRequest: ...
 def create_app(parts: GatewayParts) -> FastAPI: ...
 def create_app_from_environment() -> FastAPI: ...
 ```
 
-`GatewayParts` holds the route table and one implementation of each swap point.
+`GatewayParts` holds the route table and one implementation of each swap point. The
+request handler takes the body as bytes and parses it after it has found the caller, so
+an unknown key is refused before the body is read.
 
 ## How each step decides
 
@@ -158,18 +187,22 @@ def create_app_from_environment() -> FastAPI: ...
   at least one, and takes one. A request answered from the cache takes one too, because
   the limit is checked first.
 - Fallback. A provider failure moves to the next target: a timeout, a connection
-  failure, a 429, a 5xx, a 401 or 403 from the provider, or a reply the adapter cannot
-  read. A request the provider refuses as invalid (400, 404, 413 or 422) ends the call,
-  because the next target would get the same request. When the last target fails, the
-  caller gets that target's error.
-- Cache. Only a request whose `temperature` is exactly 0 is looked up or stored. The key
-  is a SHA-256 hash over the caller's name, the first target, the messages and
-  `max_tokens`, written as JSON with sorted keys. An answer from a later target is
-  returned and not stored, so a cached answer always comes from the first target. An
-  entry is not returned once its time to live has passed.
-- Usage. Every request with a valid body and a known key ends in exactly one record. A
-  request refused for its body or its key writes none, because it has no caller to
-  record. A record never holds message content. If the recorder fails, the failure is
+  failure, a 429, a 5xx, a 401, 403 or 404 from the provider, or a reply the adapter
+  cannot read. A 404 moves on because the next target names another model, which the
+  provider may have. A request the provider refuses as invalid (400, 413 or 422) ends
+  the call, because the next target would get the same request. When the last target
+  fails, the caller gets that target's error.
+- Cache. The route decides whether its requests are cached, with `cache` in the
+  settings. On a route with the cache on, a request is looked up unless it sent
+  `Cache-Control: no-cache` or `no-store`, and its answer is stored unless it sent
+  `no-store`. The key is a SHA-256 hash over the caller's name, the first target, the
+  messages, `max_tokens` and `temperature`, written as JSON with sorted keys. An answer
+  from a later target is returned and not stored, so a cached answer always comes from
+  the first target. An entry is not returned once its time to live has passed.
+- Usage. The key is checked before the body. Every request with a known key ends in
+  exactly one record, and a body the gateway refuses is recorded with the outcome
+  `invalid_request`. A request with a missing or unknown key writes none, because it has
+  no caller to record. A record never holds message content. If the recorder fails, the failure is
   logged and the caller still gets the response.
 
 ## Errors
@@ -193,10 +226,10 @@ a provider's reply, a key or a stack trace.
 Each rule is one or more tests. The tests use made-up parts or `httpx.MockTransport`, and
 no network.
 
-1. A request with a missing or unknown key gets 401. It reaches no rate limiter, cache
-   or provider, and writes no usage record.
-2. Every request with a valid body and a known key writes exactly one usage record,
-   whose outcome says how the call ended.
+1. A request with a missing or unknown key gets 401, whatever its body holds. It reaches
+   no rate limiter, cache or provider, and writes no usage record.
+2. Every request with a known key writes exactly one usage record, whose outcome says
+   how the call ended.
 3. A rate-limited request gets 429 and reaches neither the cache nor a provider.
 4. A caller with a burst of N is allowed N requests at one instant and refused the
    next. After `1 / per_second` seconds on the clock, one more is allowed. One caller's
@@ -206,17 +239,22 @@ no network.
 6. A request the provider refuses as invalid is not sent to the next target.
 7. When every target fails, the caller gets the last target's error and the record's
    outcome is `failed`.
-8. The same request sent twice with `temperature` 0 calls a provider once. The second
-   response equals the first, and its record's outcome is `cached`.
-9. A change of caller, model, messages or `max_tokens` misses the cache. A request
-   without `temperature` 0 is neither looked up nor stored. An answer from a later
-   target is not stored. An entry past its time to live is not returned.
+8. On a route with the cache on, the same request sent twice calls a provider once. The
+   second answer equals the first, and its record's outcome is `cached`.
+9. A change of caller, model, messages, `max_tokens` or `temperature` misses the cache.
+   A request on a route with the cache off is neither looked up nor stored. A request
+   with `no-cache` is not looked up and its answer is stored. A request with `no-store`
+   is neither looked up nor stored. An answer from a later target is not stored. An
+   entry past its time to live is not returned.
 10. A model that is not in the route table gets 404, and no provider is called.
 11. A body with an unsupported field, or with `stream: true`, gets 400 with the field
-    named, and no provider is called.
+    named. No provider is called, and the record's outcome is `invalid_request`.
 12. A provider's key does not appear in a response, a log line or the printed form of
     the settings. A caller's gateway key is not sent to a provider.
 13. No usage record holds message content.
 14. When the usage recorder fails, the caller still gets the response.
 15. A settings file the gateway cannot use stops the start, with the entry named.
 16. The request handler runs with a test's own implementation of every swap point.
+17. Through the app, a `Cache-Control` header of `no-cache` or `no-store` has the effect
+    in rule 9, and a successful response carries `X-Gateway-Cache` with `hit` or `miss`.
+18. `GET /healthz` without a key gets 200, and writes no usage record.

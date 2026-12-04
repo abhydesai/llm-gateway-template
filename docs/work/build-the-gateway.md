@@ -21,13 +21,13 @@ Each step ends with `npm run check` passing.
       from `AGENTS.md`. Proof: `npm run check` passes on a placeholder module and test.
 - [ ] 2. Types, errors and settings. Proof: rule 15, and rule 12 for the printed form of
       the settings.
-- [ ] 3. The request handler with made-up parts: callers, route, one provider call,
-      usage record. Proof: rules 1, 2, 10, 13, 14 and 16.
+- [ ] 3. The request handler with made-up parts: callers, the body check, route, one
+      provider call, usage record. Proof: rules 1, 2, 10, 11, 13, 14 and 16.
 - [ ] 4. Fallback. Proof: rules 5, 6 and 7.
 - [ ] 5. The rate limiter. Proof: rules 3 and 4.
 - [ ] 6. The cache. Proof: rules 8 and 9.
-- [ ] 7. The HTTP endpoint and the error bodies. Proof: rule 11, and each row of the
-      errors table, through the app in process.
+- [ ] 7. The HTTP endpoints and the error bodies. Proof: rules 17 and 18, and each row
+      of the errors table, through the app in process.
 - [ ] 8. The provider adapter. Proof: with `MockTransport`, the request it sends, the
       reply it reads, each provider failure in the errors table, and rule 12.
 - [ ] 9. The wiring from a settings file. Proof: an app built from made-up settings and
