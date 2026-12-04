@@ -128,3 +128,9 @@ built.
 - Rejected or not built: calling `asyncio.run` in each test, which puts a wrapper in
   every test; AnyIO's pytest plugin, which the project would not name as a dependency
   of its own.
+
+### 2026-12-04: the build branch is reviewed and merged at the end of each session
+
+- Why: `main` gets the checks and the CI early, each review reads a small change, and a
+  defect is found before later steps are built on it.
+- Rejected or not built: one review and one pull request after the last build step.
