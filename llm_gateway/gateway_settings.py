@@ -180,6 +180,12 @@ def _check_config(config: GatewayConfig) -> None:
                     f'routes "{route.model}": a target names the unknown provider '
                     f'"{target.provider_name}"'
                 )
+        for target, count in Counter(route.targets).items():
+            if count > 1:
+                raise SettingsError(
+                    f'routes "{route.model}": the target "{target.provider_name}" '
+                    f'with "{target.upstream_model}" is repeated'
+                )
     caller_of_key: dict[str, str] = {}
     for caller in config.callers:
         if caller.key in caller_of_key:

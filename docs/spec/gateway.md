@@ -62,9 +62,9 @@ targets = [
 
 The gateway does not start with a settings file it cannot use: a file that is not valid
 TOML, a missing field, a value of the wrong kind, a number that is not above zero, a
-route with no targets, a target that names an unknown provider, a repeated name, a
-missing or empty environment variable, or two callers with the same key. The error names
-the entry.
+route with no targets, a route that repeats a target, a target that names an unknown
+provider, a repeated name, a missing or empty environment variable, or two callers with
+the same key. The error names the entry.
 
 ## Types
 

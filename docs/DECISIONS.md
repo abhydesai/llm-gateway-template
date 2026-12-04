@@ -171,3 +171,11 @@ built.
   miss and a failed store is skipped, so a broken cache slows the gateway down and does
   not take it down.
 - Rejected or not built: ending the call with an error when the cache fails.
+
+### 2026-12-04: a route that repeats a target stops the start
+
+- Why: fallback calls each target at most once, and a target listed twice in a route
+  would be called twice. A repeat is a mistake in the settings file, so it is refused
+  like the others, with the route named.
+- Rejected or not built: the request handler skipping a target it has already called,
+  which loads the file and ignores the repeat on every request.

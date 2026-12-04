@@ -46,3 +46,16 @@ async def test_a_bucket_left_alone_for_a_long_time_holds_no_more_than_the_burst(
     answers = [await limiter.allow("app-one") for _ in range(3)]
 
     assert answers == [True, True, False]
+
+
+async def test_retries_while_refused_do_not_delay_the_next_allowed_request() -> None:
+    clock = SettableClock()
+    limiter = TokenBucketRateLimiter(burst=1, per_second=0.1, clock=clock)
+    assert await limiter.allow("app-one")
+
+    for retry in range(1, 80):
+        clock.time = 1000.0 + retry * 0.125
+        assert not await limiter.allow("app-one")
+    clock.time = 1010.0
+
+    assert await limiter.allow("app-one")

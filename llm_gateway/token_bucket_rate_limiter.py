@@ -18,6 +18,8 @@ class TokenBucketRateLimiter:
         now = self._clock.now()
         held, at = self._buckets.get(caller_name, (float(self._burst), now))
         held = min(float(self._burst), held + (now - at) * self._per_second)
-        allowed = held >= 1
-        self._buckets[caller_name] = (held - 1 if allowed else held, now)
-        return allowed
+        if held < 1:
+            # The bucket is left as it was, so retries do not round the refill down.
+            return False
+        self._buckets[caller_name] = (held - 1, now)
+        return True
