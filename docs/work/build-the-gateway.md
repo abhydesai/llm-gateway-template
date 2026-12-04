@@ -29,12 +29,15 @@ Each step ends with `npm run check` passing.
       of the errors table, through the app in process.
 - [ ] 8. The provider adapter. Proof: with `MockTransport`, the request it sends, the
       reply it reads, each provider failure in the errors table, and rule 12.
-- [ ] 9. The wiring from a settings file. Proof: an app built from made-up settings and
-      environment, with only the network made up, serves one request and writes one
-      usage record.
-- [ ] 10. The README, `gateway.example.toml` and `.env.example`. Then one live request
-      made by hand through a real provider, with what was compared stated in the pull
-      request.
+- [ ] 9. The caller directory, the usage recorder and the clock, then the wiring from a
+      settings file. Proof: a caller is found by its key and by no other; one usage
+      record is one JSON log line; an app built from made-up settings and environment,
+      with only the network made up, serves one request and writes one usage record.
+- [ ] 10. The README, `gateway.example.toml` and `.env.example`. The README has a
+      section with one row per swap point: its protocol, the file of its built
+      implementation and the wiring function where it is swapped, and a link to the
+      "Not built" table in `docs/SPEC.md`. Then one live request made by hand through a
+      real provider, with what was compared stated in the pull request.
 
 ## Open questions
 

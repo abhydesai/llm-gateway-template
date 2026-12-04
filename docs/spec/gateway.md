@@ -166,14 +166,16 @@ class Clock(Protocol):
     def now(self) -> float: ...
 ```
 
-| Swap point | Built implementation |
-|---|---|
-| `Provider` | One adapter for the OpenAI chat format over `httpx`, with a base URL from the settings |
-| `CallerDirectory` | Keys read from the environment at startup, compared in constant time |
-| `RateLimiter` | A token bucket per caller, in memory |
-| `ResponseCache` | A dictionary with a time to live, in memory |
-| `UsageRecorder` | One JSON line per record through Python's logger |
-| `Clock` | The machine's monotonic clock |
+| Swap point | Built implementation | Where it is |
+|---|---|---|
+| `Provider` | One adapter for the OpenAI chat format over `httpx`, with a base URL from the settings | Not built yet |
+| `CallerDirectory` | Keys read from the environment at startup, compared in constant time | Not built yet |
+| `RateLimiter` | A token bucket per caller, in memory | `llm_gateway/token_bucket_rate_limiter.py` |
+| `ResponseCache` | A dictionary with a time to live, in memory | `llm_gateway/in_memory_response_cache.py` |
+| `UsageRecorder` | One JSON line per record through Python's logger | Not built yet |
+| `Clock` | The machine's monotonic clock | Not built yet |
+
+Update the last column in the change that builds an implementation.
 
 The request handler calls `put` on the cache and `record` on the usage recorder before it
 returns the response, and waits only for each call to return. Both built implementations
