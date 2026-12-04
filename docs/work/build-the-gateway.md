@@ -20,7 +20,7 @@ Each step ends with `npm run check` passing.
       from `AGENTS.md`. Proof: `npm run check` passes on a placeholder module and test.
 - [x] 2. Types, errors and settings. Proof: rule 15, and rule 12 for the printed form of
       the settings.
-- [ ] 3. The request handler with made-up parts: callers, the body check, route, one
+- [x] 3. The request handler with made-up parts: callers, the body check, route, one
       provider call, usage record. Proof: rules 1, 2, 10, 11, 13, 14 and 16.
 - [ ] 4. Fallback. Proof: rules 5, 6 and 7.
 - [ ] 5. The rate limiter. Proof: rules 3 and 4.
@@ -42,9 +42,10 @@ None.
 
 ## Notes for the next session
 
-Steps 1 and 2 are done. The types are in `llm_gateway/gateway_types.py`, the errors in
-`llm_gateway/gateway_errors.py` and the settings in `llm_gateway/gateway_settings.py`,
-with the tests for rules 15 and 12 in `tests/test_gateway_settings.py`. No dependency
-has been added yet: add FastAPI, Uvicorn and `httpx` to `pyproject.toml` as each is first
-used. The request handler in step 3 is async, so its tests need a way to run async
-code. Start at step 3.
+Steps 1 to 3 are done. `handle_chat_request` in `llm_gateway/handle_chat_request.py`
+finds the caller, checks the body with `parse_chat_request`, looks up the route, calls
+the first target and writes one usage record. It does not yet fall back, limit or cache:
+`GatewayParts` in `llm_gateway/swap_points.py` already holds a rate limiter and a cache,
+and the handler does not call them. The made-up parts for tests are in
+`tests/made_up_parts.py`. No runtime dependency has been added yet: add FastAPI, Uvicorn
+and `httpx` to `pyproject.toml` as each is first used. Start at step 4.

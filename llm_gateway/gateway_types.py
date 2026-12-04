@@ -4,6 +4,9 @@ from dataclasses import dataclass
 from typing import Literal
 
 CacheControl = Literal["use", "no-cache", "no-store"]
+Outcome = Literal[
+    "ok", "cached", "invalid_request", "rate_limited", "unknown_model", "failed"
+]
 
 
 @dataclass(frozen=True)
@@ -66,7 +69,5 @@ class UsageRecord:
     upstream_model: str  # that provider's model, or ""
     input_tokens: int  # 0 unless a provider answered this call
     output_tokens: int
-    outcome: Literal[
-        "ok", "cached", "invalid_request", "rate_limited", "unknown_model", "failed"
-    ]
+    outcome: Outcome
     targets_tried: int

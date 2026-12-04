@@ -1,0 +1,158 @@
+"""Tests for the request handler with made-up parts: rules 1, 2, 10, 11, 13, 14, 16."""
+
+import json
+
+import pytest
+
+from llm_gateway.gateway_errors import (
+    InvalidApiKeyError,
+    InvalidRequestError,
+    ModelNotFoundError,
+    ProviderFailedError,
+)
+from llm_gateway.gateway_types import ChatAnswer, ChatResult, TokenUsage, UsageRecord
+from llm_gateway.handle_chat_request import handle_chat_request
+from tests.made_up_parts import KNOWN_KEY, MadeUpGateway, MadeUpProvider, RecordingUsage
+
+PRIVATE_TEXT = "the-text-only-the-caller-wrote"
+
+
+def chat_body(**fields: object) -> bytes:
+    body = {"model": "default", "messages": [{"role": "user", "content": PRIVATE_TEXT}]}
+    return json.dumps(body | fields).encode()
+
+
+@pytest.mark.parametrize("api_key", [None, "", "a-key-nobody-has"])
+@pytest.mark.parametrize("raw_body", [chat_body(), b"not json"])
+async def test_a_missing_or_unknown_key_is_refused_whatever_the_body_and_reaches_no_part(
+    api_key: str | None, raw_body: bytes
+) -> None:
+    gateway = MadeUpGateway()
+
+    with pytest.raises(InvalidApiKeyError):
+        await handle_chat_request(gateway.parts, api_key, raw_body, "use")
+
+    assert gateway.rate_limiter.asked_for == []
+    assert gateway.cache.keys_seen == []
+    assert gateway.provider.calls == []
+    assert gateway.usage.records == []
+
+
+async def test_an_answered_request_runs_on_made_up_parts_and_writes_one_record() -> None:
+    gateway = MadeUpGateway()
+    gateway.clock.time = 2500.0
+
+    answer = await handle_chat_request(gateway.parts, KNOWN_KEY, chat_body(), "use")
+
+    assert answer == ChatAnswer(
+        result=ChatResult(
+            content=f"model-a answers {PRIVATE_TEXT}",
+            finish_reason="stop",
+            usage=TokenUsage(input_tokens=1, output_tokens=4),
+        ),
+        from_cache=False,
+    )
+    assert gateway.usage.records == [
+        UsageRecord(
+            at=2500.0,
+            caller_name="app-one",
+            model="default",
+            provider_name="made-up-provider",
+            upstream_model="model-a",
+            input_tokens=1,
+            output_tokens=4,
+            outcome="ok",
+            targets_tried=1,
+        )
+    ]
+
+
+async def test_a_model_not_in_the_route_table_is_refused_and_no_provider_is_called() -> (
+    None
+):
+    gateway = MadeUpGateway()
+
+    with pytest.raises(ModelNotFoundError):
+        await handle_chat_request(
+            gateway.parts, KNOWN_KEY, chat_body(model="no-such-model"), "use"
+        )
+
+    assert gateway.provider.calls == []
+    [record] = gateway.usage.records
+    assert (record.outcome, record.model, record.targets_tried) == (
+        "unknown_model",
+        "no-such-model",
+        0,
+    )
+
+
+@pytest.mark.parametrize(
+    ("raw_body", "field"),
+    [(chat_body(tools=[]), "tools"), (chat_body(stream=True), "stream")],
+)
+async def test_an_unsupported_field_or_stream_true_is_refused_with_the_field_named(
+    raw_body: bytes, field: str
+) -> None:
+    gateway = MadeUpGateway()
+
+    with pytest.raises(InvalidRequestError) as refused:
+        await handle_chat_request(gateway.parts, KNOWN_KEY, raw_body, "use")
+
+    assert field in refused.value.message
+    assert gateway.provider.calls == []
+    [record] = gateway.usage.records
+    assert (record.outcome, record.model) == ("invalid_request", "")
+
+
+async def test_a_provider_failure_reaches_the_caller_and_the_record_says_failed() -> None:
+    failure = ProviderFailedError("The provider failed.")
+    gateway = MadeUpGateway(provider=MadeUpProvider(fails_with=failure))
+
+    with pytest.raises(ProviderFailedError):
+        await handle_chat_request(gateway.parts, KNOWN_KEY, chat_body(), "use")
+
+    [record] = gateway.usage.records
+    assert (record.outcome, record.provider_name, record.targets_tried) == (
+        "failed",
+        "",
+        1,
+    )
+    assert (record.input_tokens, record.output_tokens) == (0, 0)
+
+
+@pytest.mark.parametrize(
+    "raw_body",
+    [
+        chat_body(),
+        chat_body(model="no-such-model"),
+        chat_body(stream=True),
+        json.dumps({"model": "default", "messages": [PRIVATE_TEXT]}).encode(),
+    ],
+)
+async def test_no_usage_record_holds_message_content(raw_body: bytes) -> None:
+    gateway = MadeUpGateway()
+
+    try:
+        await handle_chat_request(gateway.parts, KNOWN_KEY, raw_body, "use")
+    except (InvalidRequestError, ModelNotFoundError):
+        pass
+
+    [record] = gateway.usage.records
+    assert PRIVATE_TEXT not in repr(record)
+
+
+async def test_when_the_usage_recorder_fails_the_caller_still_gets_the_answer() -> None:
+    gateway = MadeUpGateway(usage=RecordingUsage(fails=True))
+
+    answer = await handle_chat_request(gateway.parts, KNOWN_KEY, chat_body(), "use")
+
+    assert answer.result.content == f"model-a answers {PRIVATE_TEXT}"
+
+
+async def test_when_the_usage_recorder_fails_the_caller_still_gets_the_refusal() -> None:
+    gateway = MadeUpGateway(usage=RecordingUsage(fails=True))
+
+    with pytest.raises(ModelNotFoundError):
+        await handle_chat_request(
+            gateway.parts, KNOWN_KEY, chat_body(model="no-such-model"), "use"
+        )

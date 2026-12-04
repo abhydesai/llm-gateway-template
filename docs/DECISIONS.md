@@ -120,3 +120,11 @@ built.
 
 - Why: it tells someone running the gateway that it started, without a key.
 - Rejected or not built: leaving it out until someone deploys the gateway.
+
+### 2026-12-04: the tests run async code with `pytest-asyncio`
+
+- Why: a test is written as `async def` and reads like the handler it calls, and the
+  plugin is widely known.
+- Rejected or not built: calling `asyncio.run` in each test, which puts a wrapper in
+  every test; AnyIO's pytest plugin, which the project would not name as a dependency
+  of its own.
