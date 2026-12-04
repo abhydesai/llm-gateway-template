@@ -25,5 +25,3 @@ Add one line per mistake at the end: the date and what went wrong.
   or a value too large to convert.
 - 2026-12-04: the status in the README and the changelog was not updated in the change
   that built a part.
-- 2026-12-04: the README's title was the repo's lower-case name, not the project's name
-  in words.
