@@ -8,6 +8,8 @@ the same day adds a number, as in `2026-12-04.1`.
 
 ## Unreleased
 
+- The MIT license is added.
+
 ## 2026-12-04
 
 The first version. It holds everything `docs/SPEC.md` describes:

@@ -116,3 +116,4 @@ work in the repo.
 | `docs/DECISIONS.md` | What was chosen and what was turned down |
 | `docs/TECH_STACK.md` | The main technology choices |
 | `CHANGELOG.md` | What changed in each version |
+| `LICENSE` | The MIT license |
