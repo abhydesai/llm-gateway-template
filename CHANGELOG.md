@@ -16,3 +16,6 @@ one. Add an entry when a change is one a user of the template would notice.
 - The HTTP app is built: `POST /v1/chat/completions`, `GET /healthz` and the error
   bodies. The gateway key is read from `Authorization: Bearer <key>`. Nothing starts the
   app from a settings file yet.
+- The provider adapter for the OpenAI chat format is built. A reply with no `usage`, or
+  with a `finish_reason` other than `stop`, `length` or `content_filter`, counts as a
+  failed provider.

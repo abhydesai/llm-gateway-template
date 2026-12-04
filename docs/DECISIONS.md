@@ -197,3 +197,11 @@ built.
 - Why: a message must never hold a provider's reply. With the app's own message for each
   provider error, that holds for any provider adapter someone swaps in.
 - Rejected or not built: sending the message the adapter gave its error.
+
+### 2026-12-04: a reply with no `usage` or an unknown `finish_reason` is one the adapter cannot read
+
+- Why: every answer the gateway returns then has real token counts in its usage record,
+  and `ChatResult` stays as it is. The call moves to the next target.
+- Rejected or not built: recording a missing `usage` as 0 tokens and passing an unknown
+  `finish_reason` on as `stop`. A server that never sends `usage` needs a change to the
+  adapter.

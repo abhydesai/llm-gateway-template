@@ -27,9 +27,10 @@ swap points, the loading of the settings file, the token bucket rate limiter and
 in-memory cache are built. The request handler takes every step of the path below: it
 finds the caller, checks the body, applies the rate limit, looks up the route, uses the
 cache, calls the targets in order until one answers and writes the usage record. The app
-that serves the handler over HTTP is built, with both endpoints and the error bodies. The
-provider adapter, the caller directory, the usage recorder, the clock and the wiring from
-a settings file are not built, so the gateway cannot be started yet. This file describes
+that serves the handler over HTTP is built, with both endpoints and the error bodies, and
+so is the provider adapter for the OpenAI chat format. The caller directory, the usage
+recorder, the clock and the wiring from a settings file are not built, so the gateway
+cannot be started yet. This file describes
 the app as designed. Update this section in the change that builds a part.
 
 ## How it works

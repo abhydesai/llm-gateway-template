@@ -174,7 +174,7 @@ class Clock(Protocol):
 
 | Swap point | Built implementation | Where it is |
 |---|---|---|
-| `Provider` | One adapter for the OpenAI chat format over `httpx`, with a base URL from the settings | Not built yet |
+| `Provider` | One adapter for the OpenAI chat format over `httpx`, with a base URL from the settings | `llm_gateway/openai_chat_provider.py` |
 | `CallerDirectory` | Keys read from the environment at startup, compared in constant time | Not built yet |
 | `RateLimiter` | A token bucket per caller, in memory | `llm_gateway/token_bucket_rate_limiter.py` |
 | `ResponseCache` | A dictionary with a time to live, in memory | `llm_gateway/in_memory_response_cache.py` |
@@ -228,6 +228,11 @@ an unknown key is refused before the body is checked.
   one of the gateway's own ends the call too, because it is a fault in the adapter and
   not a provider failure. When the last target fails, the caller gets that target's
   error.
+- Reading a reply. The adapter reads the first choice's text and `finish_reason`, and
+  the token counts in `usage`. A reply that is not JSON, or in which one of these is
+  missing or of the wrong kind, is a reply the adapter cannot read: no text content, a
+  `finish_reason` that is not `stop`, `length` or `content_filter`, no `usage`, or a
+  token count that is not a whole number of 0 or more. Nothing is filled in.
 - Cache. The route decides whether its requests are cached, with `cache` in the settings.
   On a route with the cache on, a request is looked up unless it sent
   `Cache-Control: no-cache` or `no-store`, and its answer is stored unless it sent
