@@ -1,4 +1,4 @@
-# llm-gateway-template
+# LLM gateway template
 
 A small LLM gateway to start from: one HTTP endpoint that a team's applications call
 instead of calling model providers directly.
