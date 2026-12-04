@@ -175,6 +175,11 @@ class Clock(Protocol):
 | `UsageRecorder` | One JSON line per record through Python's logger |
 | `Clock` | The machine's monotonic clock |
 
+The request handler calls `put` on the cache and `record` on the usage recorder before it
+returns the response, and waits only for each call to return. Both built implementations
+return at once. An implementation whose write is slow can return at once too, and finish
+the write in the background.
+
 The tests use a made-up provider whose answer is fixed by its input and which can be told
 to fail, and a clock a test can set.
 

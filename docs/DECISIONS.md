@@ -134,3 +134,12 @@ built.
 - Why: `main` gets the checks and the CI early, each review reads a small change, and a
   defect is found before later steps are built on it.
 - Rejected or not built: one review and one pull request after the last build step.
+
+### 2026-12-04: the handler stores the answer and writes the usage record before it returns the response
+
+- Why: the built cache and recorder return at once, the handler needs no background
+  tasks, and the same request sent twice calls a provider once without a wait in
+  between. An implementation whose write is slow can return at once and finish the write
+  in the background.
+- Rejected or not built: storing the answer or writing the record in a background task
+  started by the handler.
