@@ -1,5 +1,6 @@
 """Handles one chat request: caller, body, rate limit, route, cache and targets."""
 
+import asyncio
 import logging
 
 from llm_gateway.cache_key import cache_key
@@ -15,13 +16,14 @@ from llm_gateway.gateway_errors import (
 from llm_gateway.gateway_types import (
     CacheControl,
     ChatAnswer,
+    ChatRequest,
     ChatResult,
     Outcome,
     Target,
     UsageRecord,
 )
 from llm_gateway.parse_chat_request import parse_chat_request
-from llm_gateway.swap_points import GatewayParts
+from llm_gateway.swap_points import GatewayParts, Provider
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +68,9 @@ async def handle_chat_request(
                 targets_tried += 1
                 provider = parts.providers[target.provider_name]
                 try:
-                    result = await provider.complete_chat(request, target.upstream_model)
+                    result = await _answer_in_time(
+                        provider, request, target.upstream_model, route.timeout_seconds
+                    )
                     answered_by = target
                     break
                 except MOVES_TO_THE_NEXT_TARGET:
@@ -107,6 +111,23 @@ async def handle_chat_request(
         ),
     )
     return ChatAnswer(result=result, from_cache=answered_by is None)
+
+
+async def _answer_in_time(
+    provider: Provider, request: ChatRequest, upstream_model: str, seconds: float
+) -> ChatResult:
+    """Return the provider's answer, or raise ProviderTimeoutError after `seconds`."""
+    # The limit is set here and not in a provider, so it holds for any implementation
+    # of `Provider`. It covers the whole answer, because nothing is streamed.
+    deadline = asyncio.timeout(seconds)
+    try:
+        async with deadline:
+            return await provider.complete_chat(request, upstream_model)
+    except TimeoutError:
+        # A TimeoutError the provider raised itself is a fault in it, not this limit.
+        if not deadline.expired():
+            raise
+        raise ProviderTimeoutError("The provider did not answer in time.") from None
 
 
 def _outcome_of(error: Exception) -> Outcome:

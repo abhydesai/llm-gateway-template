@@ -1,5 +1,6 @@
-# Pre-commit: format the staged files, then lint, types and secrets. Tests are skipped
-# so that the hook stays quick.
+# Pre-commit: format the staged files, then lint, types and secrets. The secrets scan
+# reads the staged changes, so it checks what the commit will hold. Tests are skipped so
+# that the hook stays quick.
 pre-commit:
   piped: true
   commands:
@@ -12,4 +13,4 @@ pre-commit:
     3_types:
       run: npm run --silent types
     4_secrets:
-      run: npm run --silent secrets
+      run: gitleaks git --pre-commit --staged --no-banner

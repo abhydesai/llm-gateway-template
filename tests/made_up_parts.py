@@ -1,5 +1,6 @@
 """Made-up swap points and a made-up request body, for tests of the request handler."""
 
+import asyncio
 import json
 from dataclasses import dataclass, field
 
@@ -29,12 +30,14 @@ class MadeUpProvider:
     """Answers from its input alone, or fails with the error it is given."""
 
     fails_with: Exception | None = None
+    answers_after_seconds: float = 0.0
     calls: list[tuple[ChatRequest, str]] = field(default_factory=list)
 
     async def complete_chat(
         self, request: ChatRequest, upstream_model: str
     ) -> ChatResult:
         self.calls.append((request, upstream_model))
+        await asyncio.sleep(self.answers_after_seconds)
         if self.fails_with is not None:
             raise self.fails_with
         return ChatResult(
@@ -107,7 +110,8 @@ class MadeUpGateway:
 
     The route "default" has one target per provider: `provider` with "model-a", then
     each of `later_providers` in order with "model-b", "model-c" and so on. The route
-    "other-name" has the same targets. `routes_cache` turns the cache on for both.
+    "other-name" has the same targets. `routes_cache` turns the cache on for both, and
+    `timeout_seconds` is the time limit of both.
     """
 
     provider: MadeUpProvider = field(default_factory=MadeUpProvider)
@@ -115,6 +119,7 @@ class MadeUpGateway:
     rate_limiter: RecordingRateLimiter = field(default_factory=RecordingRateLimiter)
     cache: MadeUpCache = field(default_factory=MadeUpCache)
     routes_cache: bool = False
+    timeout_seconds: float = 60.0
     usage: RecordingUsage = field(default_factory=RecordingUsage)
     clock: SettableClock = field(default_factory=SettableClock)
 
@@ -129,7 +134,12 @@ class MadeUpGateway:
             for name, letter in zip(providers, "abcdefgh", strict=False)
         )
         routes = [
-            Route(model=model, targets=targets, cache=self.routes_cache)
+            Route(
+                model=model,
+                targets=targets,
+                cache=self.routes_cache,
+                timeout_seconds=self.timeout_seconds,
+            )
             for model in ("default", "other-name")
         ]
         return GatewayParts(

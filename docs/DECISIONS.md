@@ -179,3 +179,38 @@ built.
   like the others, with the route named.
 - Rejected or not built: the request handler skipping a target it has already called,
   which loads the file and ignores the repeat on every request.
+
+### 2026-12-04: the gateway key is sent as `Authorization: Bearer <key>` and in no other form
+
+- Why: it is the form the OpenAI client libraries send, so an application can point one
+  at the gateway with no other change. One form is one thing to document and test.
+- Rejected or not built: also accepting the bare key, and accepting only the bare key.
+
+### 2026-12-04: an error that is not one of the gateway's own is answered as `provider_failed`
+
+- Why: the errors table keeps its rows, and a caller handles the response like any other
+  failed call. The message is the same every time, so it holds nothing the error carried.
+- Rejected or not built: a 500 with a code of its own, `internal_error`.
+
+### 2026-12-04: the app writes the message of a provider error itself
+
+- Why: a message must never hold a provider's reply. With the app's own message for each
+  provider error, that holds for any provider adapter someone swaps in.
+- Rejected or not built: sending the message the adapter gave its error.
+
+### 2026-12-04: a reply with no `usage` or an unknown `finish_reason` is one the adapter cannot read
+
+- Why: every answer the gateway returns then has real token counts in its usage record,
+  and `ChatResult` stays as it is. The call moves to the next target.
+- Rejected or not built: recording a missing `usage` as 0 tokens and passing an unknown
+  `finish_reason` on as `stop`. A server that never sends `usage` needs a change to the
+  adapter.
+
+### 2026-12-04: the time limit of a provider call is set per route and covers the whole answer
+
+- Why: how long an answer takes depends on the kind of work, and a route stands for a
+  kind of work, so a route for quick answers can have a short limit and one for long
+  answers a long one. Nothing is streamed, so there is no first token to time. The
+  request handler sets the limit, so it holds for any provider adapter.
+- Rejected or not built: a limit per provider, a limit per caller, and one fixed limit
+  in the wiring function.

@@ -16,7 +16,8 @@ up the equivalent checks and confirm the tools with the user.
 - A maximum cyclomatic complexity of 15 per function, using ESLint's `complexity` rule and
   ruff's `C901` rule.
 - `tsc` for the frontend and `ty` for the backend.
-- Gitleaks across the repo, to find committed secrets.
+- Gitleaks across the files in the working folder (`gitleaks dir`), to find a secret
+  before it is committed.
 - `npm test`, with unit test coverage of at least 80%. Unit tests use Vitest for the
   frontend and pytest for the backend; e2e tests use Playwright.
 
@@ -34,7 +35,9 @@ up the equivalent checks and confirm the tools with the user.
 Add three hooks:
 
 - A lefthook pre-commit hook that formats the staged files, then runs lint, types and
-  gitleaks. It skips the tests, so that it stays quick.
+  gitleaks. Gitleaks scans the staged changes (`gitleaks git --pre-commit --staged`), so
+  what it checks is what the commit will hold. The hook skips the tests, so that it stays
+  quick.
 - A hook for the coding agent in use that runs `npm run check:quick` when the agent
   finishes a turn and sends any failure back to the agent to fix. It blocks once and then
   lets the agent stop, so it can't loop forever.
@@ -47,8 +50,9 @@ If the coding agent doesn't support one of these hooks, tell the user.
 Add `.github/workflows/ci.yaml` with one job named `check` that runs on every push to any
 branch.
 
-- It installs gitleaks and runs it across the repo first, so a leaked secret fails the run
-  straight away.
+- It checks out the full history, installs gitleaks and scans every commit first
+  (`gitleaks git`), so a leaked secret fails the run straight away, also one that a later
+  commit removed. A finding that has been dealt with is listed in `.gitleaksignore`.
 - Then it installs Node, uv and Playwright's Chromium, and runs `npm run check`.
 - If the run fails, it uploads the Playwright report.
 - Add no secrets.

@@ -13,3 +13,16 @@ one. Add an entry when a change is one a user of the template would notice.
   token bucket per caller, in memory.
 - The request handler answers a repeated request from the cache on a route with the
   cache turned on. The cache is a dictionary with a time to live, in memory.
+- The HTTP app is built: `POST /v1/chat/completions`, `GET /healthz` and the error
+  bodies. The gateway key is read from `Authorization: Bearer <key>`. Nothing starts the
+  app from a settings file yet.
+- The provider adapter for the OpenAI chat format is built. A reply with no `usage`, or
+  with a `finish_reason` other than `stop`, `length` or `content_filter`, counts as a
+  failed provider.
+- Each route has a `timeout_seconds` in the settings: how long each of its targets has to
+  answer before the call moves to the next one.
+- The caller directory, the usage recorder and the clock are built, and
+  `create_app_from_environment` builds the app from the settings file. A usage record
+  is one JSON line on standard output.
+- The gateway does not start with a `base_url` that lacks `http://` or `https://`, or
+  with a key that has a space or a line break in it.

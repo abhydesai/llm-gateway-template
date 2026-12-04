@@ -15,15 +15,21 @@ types and swap points, how each step decides, the errors and the rules.
 | `temperature` | Optional number. `NaN` and infinity are refused |
 | `stream` | Absent or `false` |
 
+The gateway key is sent as `Authorization: Bearer <key>`, the form the OpenAI client
+libraries send. The word `Bearer` is read in any letter case. A header in any other form
+is refused like a missing key, and so is a request with more than one `Authorization`
+header.
+
 The response is an OpenAI `chat.completion` object with one choice. Its `model` is the
 name the caller sent, not the provider's model. Its `usage` holds `prompt_tokens`,
-`completion_tokens` and `total_tokens`.
+`completion_tokens` and `total_tokens`. Its `id` is new for every response, also for one
+answered from the cache, and its `created` is the time the response was written.
 
-A request may send a `Cache-Control` header with one of two directives. `no-cache` skips
-the cache lookup, and the fresh answer is still stored. `no-store` skips both the lookup
-and the store, and wins if both are sent. Any other directive is ignored. A successful
-response carries an `X-Gateway-Cache` header: `hit` when the answer came from the cache,
-`miss` when it came from a provider.
+A request may send a `Cache-Control` header with one of two directives, on one header
+line or several. `no-cache` skips the cache lookup, and the fresh answer is still stored.
+`no-store` skips both the lookup and the store, and wins if both are sent. Any other
+directive is ignored. A successful response carries an `X-Gateway-Cache` header: `hit`
+when the answer came from the cache, `miss` when it came from a provider.
 
 `GET /healthz` answers 200 with the body `{"status": "ok"}`. It needs no key, calls no
 provider, takes nothing from a rate limit and writes no usage record.
@@ -54,6 +60,7 @@ key_env = "EXAMPLE_APP_GATEWAY_KEY"
 [[routes]]
 model = "default"
 cache = true        # answers on this route are cached; false when left out
+timeout_seconds = 60  # how long each target has to answer
 targets = [
   { provider = "openrouter", upstream_model = "first-choice-model-id" },
   { provider = "openrouter", upstream_model = "second-choice-model-id" },
@@ -63,8 +70,9 @@ targets = [
 The gateway does not start with a settings file it cannot use: a file that is not valid
 TOML, a missing field, a value of the wrong kind, a number that is not above zero, a
 route with no targets, a route that repeats a target, a target that names an unknown
-provider, a repeated name, a missing or empty environment variable, or two callers with
-the same key. The error names the entry.
+provider, a repeated name, a `base_url` that does not start with `http://` or
+`https://` and name a host, a missing or empty environment variable, a key with a space
+or a line break in it, or two callers with the same key. The error names the entry.
 
 ## Types
 
@@ -107,6 +115,7 @@ class Route:
     model: str  # the name a caller sends
     targets: tuple[Target, ...]
     cache: bool
+    timeout_seconds: float  # how long each target has to answer
 
 
 class ChatAnswer:
@@ -166,14 +175,17 @@ class Clock(Protocol):
     def now(self) -> float: ...
 ```
 
-| Swap point | Built implementation |
-|---|---|
-| `Provider` | One adapter for the OpenAI chat format over `httpx`, with a base URL from the settings |
-| `CallerDirectory` | Keys read from the environment at startup, compared in constant time |
-| `RateLimiter` | A token bucket per caller, in memory |
-| `ResponseCache` | A dictionary with a time to live, in memory |
-| `UsageRecorder` | One JSON line per record through Python's logger |
-| `Clock` | The machine's monotonic clock |
+| Swap point | Built implementation | Where it is |
+|---|---|---|
+| `Provider` | One adapter for the OpenAI chat format over `httpx`, with a base URL from the settings | `llm_gateway/openai_chat_provider.py` |
+| `CallerDirectory` | Keys read from the environment at startup, compared in constant time | `llm_gateway/environment_key_caller_directory.py` |
+| `RateLimiter` | A token bucket per caller, in memory | `llm_gateway/token_bucket_rate_limiter.py` |
+| `ResponseCache` | A dictionary with a time to live, in memory | `llm_gateway/in_memory_response_cache.py` |
+| `UsageRecorder` | One JSON line per record through Python's logger | `llm_gateway/json_log_usage_recorder.py` |
+| `Clock` | The machine's monotonic clock | `llm_gateway/monotonic_clock.py` |
+
+Update the last column in the change that builds an implementation. The wiring function
+is `build_gateway_parts` in `llm_gateway/gateway_wiring.py`.
 
 The request handler calls `put` on the cache and `record` on the usage recorder before it
 returns the response, and waits only for each call to return. Both built implementations
@@ -200,6 +212,9 @@ async def handle_chat_request(
 def parse_chat_request(raw_body: bytes) -> ChatRequest: ...
 def create_app(parts: GatewayParts) -> FastAPI: ...
 def create_app_from_environment() -> FastAPI: ...
+def open_http_client(
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> httpx.AsyncClient: ...
 ```
 
 `GatewayParts` holds the route table and one implementation of each swap point. The
@@ -220,6 +235,21 @@ an unknown key is refused before the body is checked.
   one of the gateway's own ends the call too, because it is a fault in the adapter and
   not a provider failure. When the last target fails, the caller gets that target's
   error.
+- Time limit. Each route has a `timeout_seconds`. The request handler gives each target
+  that long to answer, and a target that takes longer counts as timed out. The limit
+  covers the whole answer, because nothing is streamed. On a route with several targets
+  a call can take as long as the limit times the number of targets. The handler sets
+  the limit and cancels a call that passes it, so the `httpx` client the wiring builds
+  has no time limit of its own. An implementation of `Provider` must stop when it is
+  cancelled, because an answer it returns after that is accepted.
+- The HTTP client. Every provider call goes through the one client that
+  `open_http_client` returns. It keeps no cookies, so a cookie a provider sets is not
+  sent with a later call.
+- Reading a reply. The adapter reads the first choice's text and `finish_reason`, and
+  the token counts in `usage`. A reply that is not JSON, or in which one of these is
+  missing or of the wrong kind, is a reply the adapter cannot read: no text content, a
+  `finish_reason` that is not `stop`, `length` or `content_filter`, no `usage`, or a
+  token count that is not a whole number of 0 or more. Nothing is filled in.
 - Cache. The route decides whether its requests are cached, with `cache` in the settings.
   On a route with the cache on, a request is looked up unless it sent
   `Cache-Control: no-cache` or `no-store`, and its answer is stored unless it sent
@@ -235,12 +265,16 @@ an unknown key is refused before the body is checked.
   a body the gateway refuses is recorded with the outcome `invalid_request`. A request
   with a missing or unknown key writes none, because it has no caller to record. A record
   never holds message content. If the recorder fails, the failure is logged and the
-  caller still gets the response.
+  caller still gets the response. The built recorder logs each record as one JSON line
+  on the logger `llm_gateway.usage`, and an app built by `create_app_from_environment`
+  prints those lines to standard output.
 
 ## Errors
 
 Every error body is `{"error": {"code": "...", "message": "..."}}`. A message never holds
-a provider's reply, a key or a stack trace.
+a provider's reply, a key or a stack trace. For a provider error the app sends its own
+message, the same for every error with that code, and not the message the provider
+adapter gave the error.
 
 | Cause | Status | `code` |
 |---|---|---|
@@ -252,6 +286,9 @@ a provider's reply, a key or a stack trace.
 | The last target answered 429 | 429 | `provider_rate_limited` |
 | The last target timed out | 504 | `provider_timeout` |
 | The last target failed in any other way | 502 | `provider_failed` |
+
+An error that is not one of the gateway's own is answered with 502 and `provider_failed`
+too, with the same message every time. The error is logged where the gateway runs.
 
 ## Rules
 
@@ -291,3 +328,5 @@ no network.
     in rule 9, and a successful response carries `X-Gateway-Cache` with `hit` or `miss`.
 18. `GET /healthz` without a key gets 200, and writes no usage record.
 19. When the cache fails, the caller still gets the answer from a provider.
+20. A target that does not answer within its route's `timeout_seconds` counts as timed
+    out: the next target is called, and when it is the last target the caller gets 504.

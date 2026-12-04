@@ -7,6 +7,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from llm_gateway.gateway_errors import SettingsError
 from llm_gateway.gateway_types import Route, Target
@@ -64,7 +65,7 @@ def load_gateway_config(path: Path, environ: Mapping[str, str]) -> GatewayConfig
         providers=tuple(
             ProviderSettings(
                 name=_text(entry, "name", where),
-                base_url=_text(entry, "base_url", where),
+                base_url=_http_url(entry, "base_url", where),
                 api_key=_key_from(environ, _text(entry, "api_key_env", where), where),
             )
             for where, entry in _entries(settings, "providers", "name")
@@ -118,6 +119,19 @@ def _text(entry: Mapping[str, Any], name: str, where: str) -> str:
     return value
 
 
+def _http_url(entry: Mapping[str, Any], name: str, where: str) -> str:
+    value = _text(entry, name, where)
+    try:
+        url = urlsplit(value)
+    except ValueError:
+        url = None
+    if url is None or url.scheme not in ("http", "https") or not url.hostname:
+        raise SettingsError(
+            f"{where}: `{name}` must start with http:// or https:// and name a host"
+        )
+    return value
+
+
 def _positive_number(
     entry: Mapping[str, Any], name: str, where: str, whole: bool = False
 ) -> float:
@@ -139,6 +153,12 @@ def _key_from(environ: Mapping[str, str], variable: str, where: str) -> str:
         raise SettingsError(
             f"{where}: the environment variable {variable} is missing or empty"
         )
+    # A key is sent as one word of an `Authorization` header, so a key with a space or
+    # a line break in it, such as one read from a file with its line end, never matches.
+    if any(character.isspace() for character in key):
+        raise SettingsError(
+            f"{where}: the environment variable {variable} holds a space or a line break"
+        )
     return key
 
 
@@ -156,6 +176,7 @@ def _read_route(entry: Mapping[str, Any], where: str) -> Route:
             for number, target in enumerate(targets, start=1)
         ),
         cache=cache,
+        timeout_seconds=_positive_number(entry, "timeout_seconds", where),
     )
 
 

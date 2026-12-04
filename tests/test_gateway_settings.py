@@ -37,6 +37,7 @@ key_env = "APP_TWO_KEY"
 [[routes]]
 model = "default"
 cache = true
+timeout_seconds = 60
 targets = [
   { provider = "first-provider", upstream_model = "model-a" },
   { provider = "second-provider", upstream_model = "model-b" },
@@ -44,6 +45,7 @@ targets = [
 
 [[routes]]
 model = "small"
+timeout_seconds = 12.5
 targets = [{ provider = "first-provider", upstream_model = "model-c" }]
 """
 
@@ -86,8 +88,14 @@ def test_a_usable_settings_file_loads_with_each_key_read_from_the_environment(
                 Target("second-provider", "model-b"),
             ),
             cache=True,
+            timeout_seconds=60,
         ),
-        Route(model="small", targets=(Target("first-provider", "model-c"),), cache=False),
+        Route(
+            model="small",
+            targets=(Target("first-provider", "model-c"),),
+            cache=False,
+            timeout_seconds=12.5,
+        ),
     )
 
 
@@ -162,8 +170,8 @@ def test_a_repeated_name_stops_the_start_with_the_name_and_its_section_named(
     ("variable", "entry"),
     [("SECOND_PROVIDER_KEY", "second-provider"), ("APP_TWO_KEY", "app-two")],
 )
-@pytest.mark.parametrize("unusable_value", [None, ""])
-def test_a_missing_or_empty_environment_variable_stops_the_start_with_the_entry_named(
+@pytest.mark.parametrize("unusable_value", [None, "", "a-key\n", "a key"])
+def test_an_environment_variable_that_is_no_usable_key_stops_the_start_naming_the_entry(
     tmp_path: Path, variable: str, entry: str, unusable_value: str | None
 ) -> None:
     environment = {k: v for k, v in USABLE_ENVIRONMENT.items() if k != variable}
@@ -175,6 +183,7 @@ def test_a_missing_or_empty_environment_variable_stops_the_start_with_the_entry_
 
     assert entry in str(stopped.value)
     assert variable in str(stopped.value)
+    assert "a-key" not in str(stopped.value)
 
 
 @pytest.mark.parametrize(
@@ -196,6 +205,20 @@ def test_a_missing_or_empty_environment_variable_stops_the_start_with_the_entry_
         ("cache = true", 'cache = "false"', "default"),
         ('base_url = "https://second.example/v1"', "", "second-provider"),
         ('base_url = "https://second.example/v1"', "base_url = 7", "second-provider"),
+        (
+            'base_url = "https://second.example/v1"',
+            'base_url = "second.example/v1"',
+            "second-provider",
+        ),
+        (
+            'base_url = "https://second.example/v1"',
+            'base_url = "localhost:11434/v1"',
+            "second-provider",
+        ),
+        ('base_url = "https://second.example/v1"', 'base_url = "https://"', "second"),
+        ("timeout_seconds = 12.5", "", "small"),
+        ("timeout_seconds = 12.5", "timeout_seconds = 0", "small"),
+        ("timeout_seconds = 12.5", 'timeout_seconds = "12.5"', "small"),
         ('name = "app-two"', 'name = ""', "callers"),
         ('upstream_model = "model-b"', 'upstream_model = ""', "default"),
     ],

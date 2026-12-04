@@ -58,6 +58,7 @@ class Route:
     model: str  # the name a caller sends
     targets: tuple[Target, ...]
     cache: bool
+    timeout_seconds: float  # how long each target has to answer
 
 
 @dataclass(frozen=True)
