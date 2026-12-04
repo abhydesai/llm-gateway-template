@@ -15,6 +15,7 @@ from llm_gateway.gateway_types import ChatRequest, ChatResult, TokenUsage
 # The request itself is at fault, so the next target would refuse it too.
 STATUSES_OF_AN_INVALID_REQUEST = (400, 413, 422)
 FINISH_REASONS = ("stop", "length", "content_filter")
+FINISH_REASONS_OF_A_CUT_OFF_REPLY = ("length", "content_filter")
 
 
 @dataclass(frozen=True)
@@ -84,6 +85,11 @@ def _read_reply(response: httpx.Response) -> ChatResult:
         raise _unreadable() from None
     # A reply with a part missing or of the wrong kind is refused, not filled in, so
     # every answer the gateway returns has real token counts in its usage record.
+    # The one exception: a reply that was cut off can have no text, for example from a
+    # reasoning model that used all of `max_tokens` before it wrote any. It is an
+    # answer, with tokens used, so it is read as empty text.
+    if content is None and finish_reason in FINISH_REASONS_OF_A_CUT_OFF_REPLY:
+        content = ""
     if not isinstance(content, str) or finish_reason not in FINISH_REASONS:
         raise _unreadable()
     if not _is_a_count(input_tokens) or not _is_a_count(output_tokens):

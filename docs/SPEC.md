@@ -22,17 +22,9 @@ what it leaves out and where each would attach.
 
 ## What is built
 
-The checks, the hooks and the CI workflow are set up. The types, the errors, the swap
-points, the loading of the settings file, the token bucket rate limiter and the
-in-memory cache are built. The request handler takes every step of the path below: it
-finds the caller, checks the body, applies the rate limit, looks up the route, uses the
-cache, calls the targets in order until one answers and writes the usage record. The app
-that serves the handler over HTTP is built, with both endpoints and the error bodies,
-and so is the provider adapter for the OpenAI chat format. The caller directory, the
-usage recorder, the clock and the wiring that builds the app from a settings file are
-built. The command that starts the server and the example settings file are not written
-yet. This file describes the app as designed. Update this section in the change that
-builds a part.
+Everything this file describes is built. The README gives the command that starts the
+server, and `gateway.example.toml` and `.env.example` are the example settings. Update
+this section in the change that builds a part.
 
 ## How it works
 

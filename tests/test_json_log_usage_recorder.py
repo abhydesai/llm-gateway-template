@@ -13,7 +13,7 @@ async def test_one_usage_record_is_one_json_log_line_with_every_field(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     record = UsageRecord(
-        at=2500.5,
+        at="2026-12-04T10:30:00Z",
         caller_name="app-one",
         model="default",
         provider_name="first-provider",
@@ -31,7 +31,7 @@ async def test_one_usage_record_is_one_json_log_line_with_every_field(
     line = caplog.records[0].getMessage()
     assert "\n" not in line
     assert json.loads(line) == {
-        "at": 2500.5,
+        "at": "2026-12-04T10:30:00Z",
         "caller_name": "app-one",
         "model": "default",
         "provider_name": "first-provider",

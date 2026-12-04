@@ -67,12 +67,13 @@ targets = [
 ]
 ```
 
-The gateway does not start with a settings file it cannot use: a file that is not valid
-TOML, a missing field, a value of the wrong kind, a number that is not above zero, a
-route with no targets, a route that repeats a target, a target that names an unknown
-provider, a repeated name, a `base_url` that does not start with `http://` or
-`https://` and name a host, a missing or empty environment variable, a key with a space
-or a line break in it, or two callers with the same key. The error names the entry.
+The gateway does not start with a settings file it cannot use: a file that is missing,
+cannot be read or is not valid TOML, a missing field, a value of the wrong kind, a
+number that is not above zero, a route with no targets, a route that repeats a target,
+a target that names an unknown provider, a repeated name, a `base_url` that does not
+start with `http://` or `https://` and name a host, a missing or empty environment
+variable, a key with a space or a line break in it, or two callers with the same key.
+The error names the file or the entry.
 
 ## Types
 
@@ -130,7 +131,7 @@ Outcome = Literal[
 
 
 class UsageRecord:
-    at: float  # from the clock
+    at: str  # the time of day in UTC, such as "2026-12-04T10:30:00Z"
     caller_name: str
     model: str  # the name the caller sent, or "" (refused body)
     provider_name: str  # the provider that answered, or ""
@@ -172,7 +173,8 @@ class UsageRecorder(Protocol):
 
 
 class Clock(Protocol):
-    def now(self) -> float: ...
+    def now(self) -> float: ...  # seconds that only count up
+    def utc_now(self) -> datetime: ...  # the time of day
 ```
 
 | Swap point | Built implementation | Where it is |
@@ -182,7 +184,7 @@ class Clock(Protocol):
 | `RateLimiter` | A token bucket per caller, in memory | `llm_gateway/token_bucket_rate_limiter.py` |
 | `ResponseCache` | A dictionary with a time to live, in memory | `llm_gateway/in_memory_response_cache.py` |
 | `UsageRecorder` | One JSON line per record through Python's logger | `llm_gateway/json_log_usage_recorder.py` |
-| `Clock` | The machine's monotonic clock | `llm_gateway/monotonic_clock.py` |
+| `Clock` | The machine's monotonic clock and its time of day | `llm_gateway/system_clock.py` |
 
 Update the last column in the change that builds an implementation. The wiring function
 is `build_gateway_parts` in `llm_gateway/gateway_wiring.py`.
@@ -231,10 +233,12 @@ an unknown key is refused before the body is checked.
   failure, a 429, a 5xx, a 401, 403 or 404 from the provider, or a reply the adapter
   cannot read. A 404 moves on because the next target names another model, which the
   provider may have. A request the provider refuses as invalid (400, 413 or 422) ends
-  the call, because the next target would get the same request. An error that is not
-  one of the gateway's own ends the call too, because it is a fault in the adapter and
-  not a provider failure. When the last target fails, the caller gets that target's
-  error.
+  the call, because the next target would get the same request. Some providers answer
+  400 and not 404 to a model id they do not know, so a route whose target has a wrong
+  `upstream_model` can end with `provider_rejected_request` without reaching its next
+  target. An error that is not one of the gateway's own ends the call too, because it
+  is a fault in the adapter and not a provider failure. When the last target fails, the
+  caller gets that target's error.
 - Time limit. Each route has a `timeout_seconds`. The request handler gives each target
   that long to answer, and a target that takes longer counts as timed out. The limit
   covers the whole answer, because nothing is streamed. On a route with several targets
@@ -249,7 +253,10 @@ an unknown key is refused before the body is checked.
   the token counts in `usage`. A reply that is not JSON, or in which one of these is
   missing or of the wrong kind, is a reply the adapter cannot read: no text content, a
   `finish_reason` that is not `stop`, `length` or `content_filter`, no `usage`, or a
-  token count that is not a whole number of 0 or more. Nothing is filled in.
+  token count that is not a whole number of 0 or more. Nothing is filled in, with one
+  exception: a reply with `content: null` and a `finish_reason` of `length` or
+  `content_filter` is read as empty text. A reasoning model sends such a reply when it
+  uses all of `max_tokens` before it writes any text.
 - Cache. The route decides whether its requests are cached, with `cache` in the settings.
   On a route with the cache on, a request is looked up unless it sent
   `Cache-Control: no-cache` or `no-store`, and its answer is stored unless it sent
@@ -260,9 +267,9 @@ an unknown key is refused before the body is checked.
   comes from the first target. An entry is not returned once its time to live has passed.
   If the cache fails, the failure is logged, a failed lookup counts as a miss, a failed
   store is skipped, and the caller still gets the response.
-- Usage. The key is checked before the body. Every request with a known key ends in
-  exactly one record, also when a provider raises an error the gateway does not know, and
-  a body the gateway refuses is recorded with the outcome `invalid_request`. A request
+- Usage. The key is checked before the body. Every chat request with a known key ends
+  in exactly one record, also when a provider raises an error the gateway does not know,
+  and a body the gateway refuses is recorded with the outcome `invalid_request`. A request
   with a missing or unknown key writes none, because it has no caller to record. A record
   never holds message content. If the recorder fails, the failure is logged and the
   caller still gets the response. The built recorder logs each record as one JSON line
@@ -286,6 +293,8 @@ adapter gave the error.
 | The last target answered 429 | 429 | `provider_rate_limited` |
 | The last target timed out | 504 | `provider_timeout` |
 | The last target failed in any other way | 502 | `provider_failed` |
+| A path the gateway does not serve | 404 | `not_found` |
+| A method the path does not take | 405 | `method_not_allowed` |
 
 An error that is not one of the gateway's own is answered with 502 and `provider_failed`
 too, with the same message every time. The error is logged where the gateway runs.
@@ -297,8 +306,8 @@ no network.
 
 1. A request with a missing or unknown key gets 401, whatever its body holds. It reaches
    no rate limiter, cache or provider, and writes no usage record.
-2. Every request with a known key writes exactly one usage record, whose outcome says
-   how the call ended.
+2. Every chat request with a known key writes exactly one usage record, whose outcome
+   says how the call ended.
 3. A rate-limited request gets 429 and reaches neither the cache nor a provider.
 4. A caller with a burst of N is allowed N requests at one instant and refused the
    next. After `1 / per_second` seconds on the clock, one more is allowed. One caller's

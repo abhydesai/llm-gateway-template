@@ -49,7 +49,14 @@ class GatewayConfig:
 def load_gateway_config(path: Path, environ: Mapping[str, str]) -> GatewayConfig:
     """Read the settings file at `path`, or raise SettingsError naming the entry."""
     try:
-        settings = tomllib.loads(path.read_text())
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        raise SettingsError(
+            f"{path}: the file is missing or cannot be read. "
+            "Copy `gateway.example.toml` to start one."
+        ) from None
+    try:
+        settings = tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
         raise SettingsError(f"{path}: the file is not valid TOML: {error}") from None
     rate_limit = _table(settings, "rate_limit")

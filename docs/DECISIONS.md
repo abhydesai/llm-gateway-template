@@ -214,3 +214,34 @@ built.
   request handler sets the limit, so it holds for any provider adapter.
 - Rejected or not built: a limit per provider, a limit per caller, and one fixed limit
   in the wiring function.
+
+### 2026-12-04: a cut-off reply with no text is read as empty text
+
+- Why: in the live request through OpenRouter, a reasoning model given a small
+  `max_tokens` used all of it on reasoning and replied with `content: null` and
+  `finish_reason: "length"`. The provider answered and tokens were used, so the caller
+  gets the answer with its `finish_reason` and can raise its limit. The same holds for
+  `content_filter`.
+- Rejected or not built: counting the reply as a failed provider, and reading
+  `content: null` as empty text whatever the `finish_reason`.
+
+### 2026-12-04: the `at` of a usage record is the time of day in UTC
+
+- Why: a usage line is read later, to see when a call happened. The clock the rate
+  limiter and the cache use counts seconds from an arbitrary start, so its number says
+  nothing in a log. `Clock` has a second method for the time of day.
+- Rejected or not built: leaving `at` as the number from the monotonic clock, and
+  dropping `at` from the record.
+
+### 2026-12-04: an unknown path and a wrong method are answered in the gateway's error shape
+
+- Why: every error body then has one shape, which is the one an OpenAI client library
+  reads when a call fails.
+- Rejected or not built: FastAPI's own body for 404 and 405, with the error shape
+  covering the two endpoints only.
+
+### 2026-12-04: a missing settings file stops the start with a `SettingsError`
+
+- Why: it is the first thing someone meets who has not copied `gateway.example.toml`,
+  and every other problem with the settings already stops the start this way.
+- Rejected or not built: leaving Python's own `FileNotFoundError`.

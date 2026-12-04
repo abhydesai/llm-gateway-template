@@ -23,7 +23,7 @@ from llm_gateway.gateway_types import (
     UsageRecord,
 )
 from llm_gateway.parse_chat_request import parse_chat_request
-from llm_gateway.swap_points import GatewayParts, Provider
+from llm_gateway.swap_points import Clock, GatewayParts, Provider
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +83,7 @@ async def handle_chat_request(
         await _record_usage(
             parts,
             UsageRecord(
-                at=parts.clock.now(),
+                at=_time_of_day(parts.clock),
                 caller_name=caller.name,
                 model=model,
                 provider_name="",
@@ -99,7 +99,7 @@ async def handle_chat_request(
     await _record_usage(
         parts,
         UsageRecord(
-            at=parts.clock.now(),
+            at=_time_of_day(parts.clock),
             caller_name=caller.name,
             model=model,
             provider_name=answered_by.provider_name if answered_by else "",
@@ -111,6 +111,10 @@ async def handle_chat_request(
         ),
     )
     return ChatAnswer(result=result, from_cache=answered_by is None)
+
+
+def _time_of_day(clock: Clock) -> str:
+    return clock.utc_now().strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 async def _answer_in_time(

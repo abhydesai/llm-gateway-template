@@ -235,6 +235,30 @@ def test_a_missing_field_or_an_unusable_value_stops_the_start_with_the_entry_nam
     assert named in str(stopped.value)
 
 
+def test_a_settings_file_that_is_missing_stops_the_start_with_the_file_named(
+    tmp_path: Path,
+) -> None:
+    missing = tmp_path / "gateway.toml"
+
+    with pytest.raises(SettingsError) as stopped:
+        load_gateway_config(missing, USABLE_ENVIRONMENT)
+
+    assert str(missing) in str(stopped.value)
+    assert "gateway.example.toml" in str(stopped.value)
+
+
+def test_a_settings_file_that_is_not_utf_8_text_stops_the_start_with_the_file_named(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "gateway.toml"
+    path.write_bytes(b"[rate_limit]\nburst = 10  # \xff\n")
+
+    with pytest.raises(SettingsError) as stopped:
+        load_gateway_config(path, USABLE_ENVIRONMENT)
+
+    assert str(path) in str(stopped.value)
+
+
 def test_a_settings_file_that_is_not_valid_toml_stops_the_start_with_the_file_named(
     tmp_path: Path,
 ) -> None:

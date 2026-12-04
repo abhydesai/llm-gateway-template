@@ -27,3 +27,8 @@ Add one line per mistake at the end: the date and what went wrong.
   there giving the reason, and the next review round flagged the same code again.
 - 2026-12-04: a request header was read as one value, so a second header of the same
   name was not seen.
+- 2026-12-04: a handler that replaced the framework's error answer dropped the headers
+  that answer carried, here `Allow` on a 405.
+- 2026-12-04: a comment and a sentence in the docs were left as they were when the
+  change made them untrue: a comment on the clock, and "every request" writes a usage
+  record.
