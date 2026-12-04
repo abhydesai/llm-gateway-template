@@ -86,9 +86,14 @@ class SettableClock:
 
 @dataclass
 class MadeUpGateway:
-    """The handler's parts, with each made-up part kept for a test to read."""
+    """The handler's parts, with each made-up part kept for a test to read.
+
+    The route "default" has one target per provider: `provider` with "model-a", then
+    each of `later_providers` in order with "model-b", "model-c" and so on.
+    """
 
     provider: MadeUpProvider = field(default_factory=MadeUpProvider)
+    later_providers: tuple[MadeUpProvider, ...] = ()
     rate_limiter: RecordingRateLimiter = field(default_factory=RecordingRateLimiter)
     cache: RecordingCache = field(default_factory=RecordingCache)
     usage: RecordingUsage = field(default_factory=RecordingUsage)
@@ -96,12 +101,18 @@ class MadeUpGateway:
 
     @property
     def parts(self) -> GatewayParts:
-        route = Route(
-            model="default", targets=(Target("made-up-provider", "model-a"),), cache=False
+        providers = {"made-up-provider": self.provider} | {
+            f"later-provider-{number}": provider
+            for number, provider in enumerate(self.later_providers, start=1)
+        }
+        targets = tuple(
+            Target(name, f"model-{letter}")
+            for name, letter in zip(providers, "abcdefgh", strict=False)
         )
+        route = Route(model="default", targets=targets, cache=False)
         return GatewayParts(
             routes={route.model: route},
-            providers={"made-up-provider": self.provider},
+            providers=providers,
             callers=MadeUpCallers({KNOWN_KEY: Caller("app-one")}),
             rate_limiter=self.rate_limiter,
             cache=self.cache,

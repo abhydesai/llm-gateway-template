@@ -1,4 +1,4 @@
-"""Handles one chat request: finds the caller, checks the body, calls a provider."""
+"""Handles one chat request: finds the caller, checks the body, calls the targets."""
 
 import logging
 
@@ -6,12 +6,22 @@ from llm_gateway.gateway_errors import (
     InvalidApiKeyError,
     InvalidRequestError,
     ModelNotFoundError,
+    ProviderFailedError,
+    ProviderRateLimitedError,
+    ProviderTimeoutError,
 )
 from llm_gateway.gateway_types import CacheControl, ChatAnswer, Outcome, UsageRecord
 from llm_gateway.parse_chat_request import parse_chat_request
 from llm_gateway.swap_points import GatewayParts
 
 logger = logging.getLogger(__name__)
+
+# A provider failure that the next target may not share. Any other error ends the call.
+MOVES_TO_THE_NEXT_TARGET = (
+    ProviderRateLimitedError,
+    ProviderTimeoutError,
+    ProviderFailedError,
+)
 
 
 async def handle_chat_request(
@@ -33,10 +43,15 @@ async def handle_chat_request(
         route = parts.routes.get(model)
         if route is None:
             raise ModelNotFoundError("The model is not in the route table.")
-        target = route.targets[0]
-        targets_tried = 1
-        provider = parts.providers[target.provider_name]
-        result = await provider.complete_chat(request, target.upstream_model)
+        for target in route.targets:
+            targets_tried += 1
+            provider = parts.providers[target.provider_name]
+            try:
+                result = await provider.complete_chat(request, target.upstream_model)
+                break
+            except MOVES_TO_THE_NEXT_TARGET:
+                if targets_tried == len(route.targets):
+                    raise
     except Exception as error:
         await _record_usage(
             parts,

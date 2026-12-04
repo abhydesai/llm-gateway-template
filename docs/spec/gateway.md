@@ -216,8 +216,10 @@ an unknown key is refused before the body is checked.
   failure, a 429, a 5xx, a 401, 403 or 404 from the provider, or a reply the adapter
   cannot read. A 404 moves on because the next target names another model, which the
   provider may have. A request the provider refuses as invalid (400, 413 or 422) ends
-  the call, because the next target would get the same request. When the last target
-  fails, the caller gets that target's error.
+  the call, because the next target would get the same request. An error that is not
+  one of the gateway's own ends the call too, because it is a fault in the adapter and
+  not a provider failure. When the last target fails, the caller gets that target's
+  error.
 - Cache. The route decides whether its requests are cached, with `cache` in the settings.
   On a route with the cache on, a request is looked up unless it sent
   `Cache-Control: no-cache` or `no-store`, and its answer is stored unless it sent

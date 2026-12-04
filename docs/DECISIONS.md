@@ -143,3 +143,24 @@ built.
   in the background.
 - Rejected or not built: storing the answer or writing the record in a background task
   started by the handler.
+
+### 2026-12-04: the first version is cut when the whole spec is built
+
+- Why: a version is a point someone starts their own gateway from, and before the last
+  build step the gateway is not complete. Until then each change adds its line under
+  "Unreleased" in `CHANGELOG.md`.
+- Rejected or not built: a version at each merged pull request.
+
+### 2026-12-04: a version is named by its date, with `.1`, `.2` for later ones on the same day
+
+- Why: someone copies the template and changes it, so a version only has to say when it
+  was cut. It is the scheme the template this repo started from uses.
+- Rejected or not built: semantic versions.
+
+### 2026-12-04: an error that is not one of the gateway's own ends the call
+
+- Why: a provider adapter turns every provider failure into one of the gateway's
+  errors, so any other error is a fault in the adapter. Moving to the next target would
+  hide it behind a working answer.
+- Rejected or not built: treating it as a provider failure and moving to the next
+  target.

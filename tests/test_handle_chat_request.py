@@ -1,4 +1,4 @@
-"""Tests for the request handler with made-up parts: rules 1, 2, 10, 11, 13, 14, 16."""
+"""The request handler with made-up parts: rules 1, 2, 5 to 7, 10, 11, 13, 14, 16."""
 
 import json
 
@@ -9,6 +9,9 @@ from llm_gateway.gateway_errors import (
     InvalidRequestError,
     ModelNotFoundError,
     ProviderFailedError,
+    ProviderRateLimitedError,
+    ProviderRejectedRequestError,
+    ProviderTimeoutError,
 )
 from llm_gateway.gateway_types import ChatAnswer, ChatResult, TokenUsage, UsageRecord
 from llm_gateway.handle_chat_request import handle_chat_request
@@ -126,6 +129,102 @@ async def test_an_unexpected_provider_error_still_writes_one_record_as_failed() 
     with pytest.raises(TimeoutError):
         await handle_chat_request(gateway.parts, KNOWN_KEY, chat_body(), "use")
 
+    [record] = gateway.usage.records
+    assert (record.outcome, record.targets_tried) == ("failed", 1)
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        ProviderRateLimitedError("The provider is over its limit."),
+        ProviderTimeoutError("The provider timed out."),
+        ProviderFailedError("The provider failed."),
+    ],
+)
+async def test_a_failed_target_falls_back_to_the_next_which_answers_and_ends_the_call(
+    failure: Exception,
+) -> None:
+    gateway = MadeUpGateway(
+        provider=MadeUpProvider(fails_with=failure),
+        later_providers=(MadeUpProvider(), MadeUpProvider()),
+    )
+
+    answer = await handle_chat_request(gateway.parts, KNOWN_KEY, chat_body(), "use")
+
+    assert answer.result.content == f"model-b answers {PRIVATE_TEXT}"
+    second, third = gateway.later_providers
+    assert (len(gateway.provider.calls), len(second.calls), third.calls) == (1, 1, [])
+    [record] = gateway.usage.records
+    assert (record.outcome, record.provider_name, record.upstream_model) == (
+        "ok",
+        "later-provider-1",
+        "model-b",
+    )
+    assert (record.input_tokens, record.output_tokens) == (1, 4)
+    assert record.targets_tried == 2
+
+
+async def test_an_answer_from_the_first_target_calls_no_later_target() -> None:
+    gateway = MadeUpGateway(later_providers=(MadeUpProvider(),))
+
+    answer = await handle_chat_request(gateway.parts, KNOWN_KEY, chat_body(), "use")
+
+    assert answer.result.content == f"model-a answers {PRIVATE_TEXT}"
+    assert gateway.later_providers[0].calls == []
+    [record] = gateway.usage.records
+    assert record.targets_tried == 1
+
+
+async def test_a_request_the_provider_refuses_as_invalid_is_not_sent_to_the_next() -> (
+    None
+):
+    refusal = ProviderRejectedRequestError("The provider refused the request.")
+    gateway = MadeUpGateway(
+        provider=MadeUpProvider(fails_with=refusal), later_providers=(MadeUpProvider(),)
+    )
+
+    with pytest.raises(ProviderRejectedRequestError):
+        await handle_chat_request(gateway.parts, KNOWN_KEY, chat_body(), "use")
+
+    assert gateway.later_providers[0].calls == []
+    [record] = gateway.usage.records
+    assert (record.outcome, record.targets_tried) == ("failed", 1)
+
+
+async def test_when_every_target_fails_the_caller_gets_the_last_targets_error() -> None:
+    last_failure = ProviderTimeoutError("The provider timed out.")
+    gateway = MadeUpGateway(
+        provider=MadeUpProvider(fails_with=ProviderFailedError("The provider failed.")),
+        later_providers=(
+            MadeUpProvider(fails_with=ProviderRateLimitedError("Over its limit.")),
+            MadeUpProvider(fails_with=last_failure),
+        ),
+    )
+
+    with pytest.raises(ProviderTimeoutError) as failed:
+        await handle_chat_request(gateway.parts, KNOWN_KEY, chat_body(), "use")
+
+    assert failed.value is last_failure
+    providers = (gateway.provider, *gateway.later_providers)
+    assert [len(provider.calls) for provider in providers] == [1, 1, 1]
+    [record] = gateway.usage.records
+    assert (record.outcome, record.provider_name, record.targets_tried) == (
+        "failed",
+        "",
+        3,
+    )
+
+
+async def test_an_unexpected_provider_error_is_not_sent_to_the_next_target() -> None:
+    gateway = MadeUpGateway(
+        provider=MadeUpProvider(fails_with=TimeoutError("slow")),
+        later_providers=(MadeUpProvider(),),
+    )
+
+    with pytest.raises(TimeoutError):
+        await handle_chat_request(gateway.parts, KNOWN_KEY, chat_body(), "use")
+
+    assert gateway.later_providers[0].calls == []
     [record] = gateway.usage.records
     assert (record.outcome, record.targets_tried) == ("failed", 1)
 
