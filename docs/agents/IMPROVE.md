@@ -18,3 +18,10 @@ Run this after the review fixes and before the merge.
 ## Mistakes seen once
 
 Add one line per mistake at the end: the date and what went wrong.
+
+- 2026-12-04: the settings loader checked only the cases the spec listed, and let through
+  a missing field, a value of the wrong kind and an empty list.
+- 2026-12-04: a number read from JSON was accepted without a check for `NaN`, infinity
+  or a value too large to convert.
+- 2026-12-04: the status in the README and the changelog was not updated in the change
+  that built a part.

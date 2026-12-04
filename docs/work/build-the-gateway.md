@@ -1,11 +1,10 @@
 # Build the gateway
 
-Status: planned
+Status: in progress
 
 ## What and why
 
-Build the gateway that `docs/SPEC.md` and `docs/spec/gateway.md` describe. Nothing exists
-yet beyond the documents.
+Build the gateway that `docs/SPEC.md` and `docs/spec/gateway.md` describe.
 
 ## Spec
 
@@ -16,18 +15,18 @@ yet beyond the documents.
 
 Each step ends with `npm run check` passing.
 
-- [ ] 1. Checks, hooks and CI as `docs/agents/CHECKS.md` describes, for the Python half
+- [x] 1. Checks, hooks and CI as `docs/agents/CHECKS.md` describes, for the Python half
       only, with the agent hooks for Claude Code. Then delete "Starting a new project"
       from `AGENTS.md`. Proof: `npm run check` passes on a placeholder module and test.
-- [ ] 2. Types, errors and settings. Proof: rule 15, and rule 12 for the printed form of
+- [x] 2. Types, errors and settings. Proof: rule 15, and rule 12 for the printed form of
       the settings.
-- [ ] 3. The request handler with made-up parts: callers, route, one provider call,
-      usage record. Proof: rules 1, 2, 10, 13, 14 and 16.
+- [x] 3. The request handler with made-up parts: callers, the body check, route, one
+      provider call, usage record. Proof: rules 1, 2, 10, 11, 13, 14 and 16.
 - [ ] 4. Fallback. Proof: rules 5, 6 and 7.
 - [ ] 5. The rate limiter. Proof: rules 3 and 4.
 - [ ] 6. The cache. Proof: rules 8 and 9.
-- [ ] 7. The HTTP endpoint and the error bodies. Proof: rule 11, and each row of the
-      errors table, through the app in process.
+- [ ] 7. The HTTP endpoints and the error bodies. Proof: rules 17 and 18, and each row
+      of the errors table, through the app in process.
 - [ ] 8. The provider adapter. Proof: with `MockTransport`, the request it sends, the
       reply it reads, each provider failure in the errors table, and rule 12.
 - [ ] 9. The wiring from a settings file. Proof: an app built from made-up settings and
@@ -43,4 +42,13 @@ None.
 
 ## Notes for the next session
 
-The documents are written and nothing is built. Start at step 1.
+Steps 1 to 3 are done. `handle_chat_request` in `llm_gateway/handle_chat_request.py`
+finds the caller, checks the body with `parse_chat_request`, looks up the route, calls
+the first target and writes one usage record. It does not yet fall back, limit or cache:
+`GatewayParts` in `llm_gateway/swap_points.py` already holds a rate limiter and a cache,
+and the handler does not call them. The made-up parts for tests are in
+`tests/made_up_parts.py`. No runtime dependency has been added yet: add FastAPI, Uvicorn
+and `httpx` to `pyproject.toml` as each is first used. Start at step 4.
+
+Steps 1 to 3 were reviewed on Dec 4 2026 and the findings were fixed. In step 6, the
+cache key includes the model name the caller sent, as `docs/spec/gateway.md` now says.

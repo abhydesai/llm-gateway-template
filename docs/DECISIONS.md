@@ -82,3 +82,55 @@ built.
 - Why: people start their own gateways from a version of it, and need to see what
   changed since.
 - Rejected or not built: the git log as the only record.
+
+### 2026-12-04: a 401, 403 or 404 from a provider moves to the next target, and a 400, 413 or 422 ends the call
+
+- Why: a 401, 403 or 404 is a fault of that target's key or model, and the next target
+  names another model or provider. A 400, 413 or 422 is a fault of the request, and the
+  next target would get the same request.
+- Rejected or not built: a 404 ending the call, so that a wrong model id in the route
+  table shows as an error on the first request.
+
+### 2026-12-04: the cache is turned on per route in the settings, and a request opts out with a `Cache-Control` header
+
+- Why: the operator knows which routes serve repeatable work, and the header keeps the
+  body in the plain OpenAI chat format. `temperature` is part of the cache key and does
+  not decide whether a request is cached.
+- Rejected or not built: caching only requests with `temperature` 0, because some models
+  do not accept the field; an opt-out field in the request body; `no-store` as the only
+  directive.
+
+### 2026-12-04: the key is checked before the body, and a request writes a usage record when its caller is known
+
+- Why: a known caller that sends a body the gateway refuses then leaves a record, and a
+  sender without a key does not learn which fields the gateway supports.
+- Rejected or not built: the body checked first, with no record for a refused body; a
+  record for every request, with an empty caller name for an unknown key, which lets
+  anyone who can reach the gateway fill the usage log.
+
+### 2026-12-04: six swap points, and the route table is plain data from the settings
+
+- Why: the provider, the caller directory, the rate limiter, the cache and the usage
+  recorder are the parts the features that are not built attach to. The clock is a swap
+  point so that tests can set the time.
+- Rejected or not built: a router protocol that picks targets by cost or load, because
+  the spec names no second implementation of it.
+
+### 2026-12-04: `GET /healthz` is built
+
+- Why: it tells someone running the gateway that it started, without a key.
+- Rejected or not built: leaving it out until someone deploys the gateway.
+
+### 2026-12-04: the tests run async code with `pytest-asyncio`
+
+- Why: a test is written as `async def` and reads like the handler it calls, and the
+  plugin is widely known.
+- Rejected or not built: calling `asyncio.run` in each test, which puts a wrapper in
+  every test; AnyIO's pytest plugin, which the project would not name as a dependency
+  of its own.
+
+### 2026-12-04: the build branch is reviewed and merged at the end of each session
+
+- Why: `main` gets the checks and the CI early, each review reads a small change, and a
+  defect is found before later steps are built on it.
+- Rejected or not built: one review and one pull request after the last build step.

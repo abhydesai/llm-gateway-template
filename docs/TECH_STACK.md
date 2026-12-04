@@ -21,3 +21,4 @@ Update it in the same change that adds or replaces a choice.
 - `uv` to run the app and the tests. It is the Python tool in `docs/agents/CHECKS.md`.
 - pytest, `ruff` and `ty` for the checks, as `docs/agents/CHECKS.md` gives for a Python
   backend. This repo has no frontend, so it sets up only that half.
+- `pytest-asyncio` to run the async tests. A test is written as `async def`.

@@ -1,4 +1,4 @@
-# llm-gateway-template
+# LLM gateway template
 
 A small LLM gateway to start from: one HTTP endpoint that a team's applications call
 instead of calling model providers directly.
@@ -7,10 +7,17 @@ It is a template, not a finished product. It builds the least that makes a gatew
 puts each part that differs between uses behind a swap point, and lists what it leaves out
 and where each would attach.
 
+## How it works
+
+![The path of one request through the gateway](docs/images/architecture.svg)
+
+A request passes each step in order. The steps are described in `docs/SPEC.md`.
+
 ## Status
 
-The spec is written and nothing is built yet. `docs/SPEC.md` says what the gateway does,
-and `docs/work/build-the-gateway.md` lists the build steps.
+The gateway is being built and does not serve requests yet. The loading of the settings
+file and the request handler are built. `docs/SPEC.md` says what the gateway does and
+what is built, and `docs/work/build-the-gateway.md` lists the build steps.
 
 ## Files
 
