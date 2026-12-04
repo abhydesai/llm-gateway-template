@@ -13,6 +13,24 @@ and where each would attach.
 
 A request passes each step in order. The steps are described in `docs/SPEC.md`.
 
+## Make it your own
+
+1. Create a new repo from this one, under your gateway's own name.
+2. Open a coding agent in the repo and say what the gateway is for.
+
+The agent then follows `docs/agents/START.md`. It takes these steps, which you can also
+take by hand:
+
+1. It asks about the use: the providers and models, the applications that will call
+   the gateway, how many copies will run, and what you need to know about usage.
+2. It runs the gateway as it is, with one request through one of your providers.
+3. It compares your answers with what is built, and lists which parts your use needs
+   replaced or added. You agree the list before any code changes. For many uses the
+   list is empty and only the settings change.
+4. It makes the repo yours: the name, the README, the spec's overview, the changelog
+   and your own `gateway.toml`.
+5. It plans the first piece of work, if there is one.
+
 ## Start the gateway
 
 The gateway needs Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
@@ -92,6 +110,7 @@ work in the repo.
 | `gateway.example.toml` | The example settings file |
 | `.env.example` | The names of the keys the gateway reads from the environment |
 | `AGENTS.md` | How to work in this repo |
+| `docs/agents/START.md` | The steps an agent follows once to make the gateway your own |
 | `docs/SPEC.md` | How the gateway works, what is built and what is not |
 | `docs/spec/gateway.md` | The request path in detail: types, swap points, settings, errors, rules |
 | `docs/DECISIONS.md` | What was chosen and what was turned down |

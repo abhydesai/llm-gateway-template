@@ -35,3 +35,5 @@ one. Add an entry when a change is one a user of the template would notice.
 - A path the gateway does not serve, or a method a path does not take, is answered in
   the gateway's error shape, with the code `not_found` or `method_not_allowed`.
 - A settings file that is missing stops the start with an error that names its path.
+- `docs/agents/START.md` holds the steps an agent follows to turn the template into
+  someone's own gateway, and the README has a "Make it your own" section.
