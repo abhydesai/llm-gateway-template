@@ -3,6 +3,7 @@
 import asyncio
 import json
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 from llm_gateway.gateway_types import (
     Caller,
@@ -99,9 +100,13 @@ class RecordingUsage:
 @dataclass
 class SettableClock:
     time: float = 1000.0
+    time_of_day: datetime = datetime(2026, 12, 4, 10, 30, 0, tzinfo=UTC)
 
     def now(self) -> float:
         return self.time
+
+    def utc_now(self) -> datetime:
+        return self.time_of_day
 
 
 @dataclass

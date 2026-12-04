@@ -67,12 +67,13 @@ targets = [
 ]
 ```
 
-The gateway does not start with a settings file it cannot use: a file that is not valid
-TOML, a missing field, a value of the wrong kind, a number that is not above zero, a
-route with no targets, a route that repeats a target, a target that names an unknown
-provider, a repeated name, a `base_url` that does not start with `http://` or
-`https://` and name a host, a missing or empty environment variable, a key with a space
-or a line break in it, or two callers with the same key. The error names the entry.
+The gateway does not start with a settings file it cannot use: a file that is missing,
+cannot be read or is not valid TOML, a missing field, a value of the wrong kind, a
+number that is not above zero, a route with no targets, a route that repeats a target,
+a target that names an unknown provider, a repeated name, a `base_url` that does not
+start with `http://` or `https://` and name a host, a missing or empty environment
+variable, a key with a space or a line break in it, or two callers with the same key.
+The error names the file or the entry.
 
 ## Types
 
@@ -130,7 +131,7 @@ Outcome = Literal[
 
 
 class UsageRecord:
-    at: float  # from the clock
+    at: str  # the time of day in UTC, such as "2026-12-04T10:30:00Z"
     caller_name: str
     model: str  # the name the caller sent, or "" (refused body)
     provider_name: str  # the provider that answered, or ""
@@ -172,7 +173,8 @@ class UsageRecorder(Protocol):
 
 
 class Clock(Protocol):
-    def now(self) -> float: ...
+    def now(self) -> float: ...  # seconds that only count up
+    def utc_now(self) -> datetime: ...  # the time of day
 ```
 
 | Swap point | Built implementation | Where it is |
@@ -182,7 +184,7 @@ class Clock(Protocol):
 | `RateLimiter` | A token bucket per caller, in memory | `llm_gateway/token_bucket_rate_limiter.py` |
 | `ResponseCache` | A dictionary with a time to live, in memory | `llm_gateway/in_memory_response_cache.py` |
 | `UsageRecorder` | One JSON line per record through Python's logger | `llm_gateway/json_log_usage_recorder.py` |
-| `Clock` | The machine's monotonic clock | `llm_gateway/monotonic_clock.py` |
+| `Clock` | The machine's monotonic clock and its time of day | `llm_gateway/system_clock.py` |
 
 Update the last column in the change that builds an implementation. The wiring function
 is `build_gateway_parts` in `llm_gateway/gateway_wiring.py`.
@@ -291,6 +293,8 @@ adapter gave the error.
 | The last target answered 429 | 429 | `provider_rate_limited` |
 | The last target timed out | 504 | `provider_timeout` |
 | The last target failed in any other way | 502 | `provider_failed` |
+| A path the gateway does not serve | 404 | `not_found` |
+| A method the path does not take | 405 | `method_not_allowed` |
 
 An error that is not one of the gateway's own is answered with 502 and `provider_failed`
 too, with the same message every time. The error is logged where the gateway runs.

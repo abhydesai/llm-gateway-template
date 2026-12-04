@@ -63,7 +63,7 @@ class Route:
 
 @dataclass(frozen=True)
 class UsageRecord:
-    at: float  # from the clock
+    at: str  # the time of day in UTC, such as "2026-12-04T10:30:00Z"
     caller_name: str
     model: str  # the name the caller sent, or "" for a refused body
     provider_name: str  # the provider that answered, or ""

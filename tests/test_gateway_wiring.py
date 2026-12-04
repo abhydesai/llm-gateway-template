@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -86,8 +87,10 @@ async def test_an_app_built_from_settings_serves_a_request_and_writes_one_usage_
         if record.name == usage_logger.name
     ]
     assert [line["outcome"] for line in usage_lines] == ["ok", "rate_limited"]
-    assert usage_lines[0] | {"at": 0} == {
-        "at": 0,
+    # The time of day in UTC, to the second.
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", usage_lines[0]["at"])
+    assert usage_lines[0] | {"at": ""} == {
+        "at": "",
         "caller_name": "app-one",
         "model": "default",
         "provider_name": "made-up-provider",

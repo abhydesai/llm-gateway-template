@@ -45,7 +45,6 @@ async def test_a_missing_or_unknown_key_is_refused_whatever_the_body_and_reaches
 
 async def test_an_answered_request_runs_on_made_up_parts_and_writes_one_record() -> None:
     gateway = MadeUpGateway()
-    gateway.clock.time = 2500.0
 
     answer = await handle_chat_request(gateway.parts, KNOWN_KEY, chat_body(), "use")
 
@@ -59,7 +58,7 @@ async def test_an_answered_request_runs_on_made_up_parts_and_writes_one_record()
     )
     assert gateway.usage.records == [
         UsageRecord(
-            at=2500.0,
+            at="2026-12-04T10:30:00Z",  # the made-up clock's time of day
             caller_name="app-one",
             model="default",
             provider_name="made-up-provider",

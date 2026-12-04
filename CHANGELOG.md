@@ -30,3 +30,8 @@ one. Add an entry when a change is one a user of the template would notice.
   `gateway.example.toml` and `.env.example` are the example settings to copy.
 - A provider's reply with no text and a `finish_reason` of `length` or `content_filter`
   is returned as an answer with empty text, and no longer counts as a failed provider.
+- The `at` of a usage record is the time of day in UTC, such as `2026-12-04T10:30:00Z`.
+  `Clock` has a second method, `utc_now`, that gives it.
+- A path the gateway does not serve, or a method a path does not take, is answered in
+  the gateway's error shape, with the code `not_found` or `method_not_allowed`.
+- A settings file that is missing stops the start with an error that names its path.

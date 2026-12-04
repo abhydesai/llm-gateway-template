@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol
 
 from llm_gateway.gateway_types import Caller, ChatRequest, ChatResult, Route, UsageRecord
@@ -38,7 +39,13 @@ class UsageRecorder(Protocol):
 
 
 class Clock(Protocol):
-    def now(self) -> float: ...
+    def now(self) -> float:
+        """Return seconds that only count up, for the rate limiter and the cache."""
+        ...
+
+    def utc_now(self) -> datetime:
+        """Return the time of day in UTC, for the usage record."""
+        ...
 
 
 @dataclass(frozen=True)

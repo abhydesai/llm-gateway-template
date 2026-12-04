@@ -149,6 +149,29 @@ async def test_healthz_answers_ok_without_a_key_and_reaches_no_part() -> None:
     assert gateway.provider.calls == []
 
 
+@pytest.mark.parametrize(
+    ("method", "path", "status", "code"),
+    [
+        ("GET", "/v1/models", 404, "not_found"),
+        ("GET", CHAT_PATH, 405, "method_not_allowed"),
+        ("POST", "/healthz", 405, "method_not_allowed"),
+    ],
+)
+async def test_a_path_or_method_the_gateway_does_not_serve_gets_the_error_shape(
+    method: str, path: str, status: int, code: str
+) -> None:
+    gateway = MadeUpGateway()
+
+    async with client_of(gateway) as client:
+        response = await client.request(method, path, headers=WITH_KNOWN_KEY)
+
+    assert response.status_code == status
+    assert set(response.json()) == {"error"}
+    assert response.json()["error"]["code"] == code
+    assert isinstance(response.json()["error"]["message"], str)
+    assert gateway.usage.records == []
+
+
 @pytest.mark.parametrize("scheme", ["Bearer", "bearer", "BEARER"])
 async def test_a_bearer_key_is_accepted_with_the_scheme_in_any_letter_case(
     scheme: str,

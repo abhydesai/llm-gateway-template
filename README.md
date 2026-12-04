@@ -72,7 +72,7 @@ in `llm_gateway/gateway_wiring.py`, the one function that builds every part.
 | `RateLimiter` | A token bucket per caller, in memory | `llm_gateway/token_bucket_rate_limiter.py` |
 | `ResponseCache` | A dictionary with a time to live, in memory | `llm_gateway/in_memory_response_cache.py` |
 | `UsageRecorder` | One JSON log line per record | `llm_gateway/json_log_usage_recorder.py` |
-| `Clock` | The machine's monotonic clock | `llm_gateway/monotonic_clock.py` |
+| `Clock` | The machine's clocks | `llm_gateway/system_clock.py` |
 
 What the template leaves out, such as streaming and a provider with another wire
 format, is listed with where each would attach in the

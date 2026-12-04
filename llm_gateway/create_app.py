@@ -68,6 +68,18 @@ def create_app(parts: GatewayParts) -> FastAPI:
             headers={"X-Gateway-Cache": "hit" if answer.from_cache else "miss"},
         )
 
+    # A path or a method the app does not serve never reaches an endpoint, so the app
+    # answers it here in the same shape as every other error.
+    @app.exception_handler(404)
+    async def not_found(request: Request, error: Exception) -> JSONResponse:
+        return _error_body(404, "not_found", "The gateway does not serve this path.")
+
+    @app.exception_handler(405)
+    async def method_not_allowed(request: Request, error: Exception) -> JSONResponse:
+        return _error_body(
+            405, "method_not_allowed", "The path does not take this method."
+        )
+
     return app
 
 
@@ -106,8 +118,12 @@ def _error_response(error: GatewayError) -> JSONResponse:
         ),
         error.message,
     )
-    body = {"error": {"code": error.code, "message": message}}
-    return JSONResponse(body, status_code=error.status)
+    return _error_body(error.status, error.code, message)
+
+
+def _error_body(status: int, code: str, message: str) -> JSONResponse:
+    body = {"error": {"code": code, "message": message}}
+    return JSONResponse(body, status_code=status)
 
 
 def _chat_completion(answer: ChatAnswer, raw_body: bytes) -> dict[str, object]:
