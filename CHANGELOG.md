@@ -8,6 +8,8 @@ the same day adds a number, as in `2026-12-04.1`.
 
 ## Unreleased
 
+## 2026-12-04.2
+
 - `docs/spec/gateway.md` has a section on callers and keys: what the key check covers and
   what it leaves out.
 
