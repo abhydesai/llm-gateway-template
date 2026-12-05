@@ -34,6 +34,39 @@ when the answer came from the cache, `miss` when it came from a provider.
 `GET /healthz` answers 200 with the body `{"status": "ok"}`. It needs no key, calls no
 provider, takes nothing from a rate limit and writes no usage record.
 
+## Callers and keys
+
+A caller is an application named in `gateway.toml`. Each caller has one gateway key, read
+at startup from the environment variable its entry names. The key decides who is calling,
+and that is all it decides.
+
+What is built:
+
+- A request without a known key gets 401 before its body is read. It reaches no rate
+  limiter, cache or provider, and writes no usage record.
+- A sent key is compared with each caller's key in constant time.
+- The rate limit, the cache and the usage record are kept per caller.
+- A caller's gateway key is not sent to a provider. A provider's key does not appear in a
+  response, a log line or the printed form of the settings.
+- The settings are refused at startup when two callers have the same key, or a key is
+  empty or holds a space or a line break.
+
+What is not built:
+
+- TLS. The server speaks plain HTTP, so a key is readable on the network between a caller
+  and the gateway. Put TLS in front before the gateway is reachable from another machine.
+- A limit on refused keys. The rate limit is per known caller, so requests with a wrong
+  key are not slowed down. The gateway writes no log line for them; Uvicorn's access log
+  shows each as a 401.
+- Permissions. Every caller may use every route.
+- A key change without a restart. Keys are read once, at startup.
+- Stored keys in hashed form. The gateway holds each key as it was given. An
+  implementation of `CallerDirectory` that keeps keys in a database should store a hash
+  of each.
+- Key creation, expiry and single sign-on.
+
+`GET /healthz` needs no key.
+
 ## Settings
 
 `gateway.toml` holds no secrets. Each key is read from the environment variable that the

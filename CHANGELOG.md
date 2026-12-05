@@ -8,6 +8,9 @@ the same day adds a number, as in `2026-12-04.1`.
 
 ## Unreleased
 
+- `docs/spec/gateway.md` has a section on callers and keys: what the key check covers and
+  what it leaves out.
+
 ## 2026-12-04.1
 
 - The MIT license is added.
