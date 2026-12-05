@@ -90,6 +90,7 @@ The types, the swap points, the settings file, the errors and the rules are in
 | A cache that matches similar prompts | A new implementation of `ResponseCache` |
 | Key creation and rotation, single sign-on | A new implementation of `CallerDirectory` |
 | Which models a caller may use | A field on `Caller`, checked after the route is found |
+| A limit on requests with a wrong key, and a log of them | Where the request handler refuses an unknown key, before the body is read |
 | Redaction and content rules | Before and after the provider call in the request handler |
 | Metrics and tracing | Middleware where the app is created |
 | Settings reloaded without a restart | Where the settings are loaded at startup |

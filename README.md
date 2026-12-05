@@ -56,6 +56,9 @@ The gateway needs Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
 The server listens on `http://127.0.0.1:8000`. `GET /healthz` answers 200 when it has
 started. A settings file the gateway cannot use stops the start, with the entry named.
 
+The server speaks plain HTTP. Put TLS in front of it before it is reachable from another
+machine, because a gateway key is sent with every request.
+
 ## Send a request
 
 A request is in the OpenAI chat format, with the gateway key in the `Authorization`
