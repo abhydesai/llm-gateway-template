@@ -17,13 +17,6 @@ uv run ai-code-review run --checkout <this project's folder> --base main --out <
 uv run ai-code-review gate --checkout <this project's folder> --findings <this project's folder>/ai-code-review-findings.json
 ```
 
-## The review on GitHub
-
-`.github/workflows/review-pull-requests.yaml` runs the same review on each pull request
-into `main`. It posts the findings as one review on the pull request and sets a status
-named `AI code review`. It needs `OPENROUTER_API_KEY` and `ANTHROPIC_API_KEY` in the
-repo's Actions secrets, and each new commit on a pull request is a paid review.
-
 ## What the review reports
 
 `run` prints each finding with its file and line as one of three kinds. A `critical` must
