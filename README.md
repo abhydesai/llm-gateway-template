@@ -7,6 +7,27 @@ It is a template, not a finished product. It builds the least that makes a gatew
 puts each part that differs between uses behind a swap point, and lists what it leaves out
 and where each would attach.
 
+## What it does
+
+- **One endpoint for every application.** Applications send chat requests in the OpenAI
+  chat format to the gateway, so an OpenAI client library works by changing its base URL.
+- **A key per application.** Each calling application has its own gateway key. The
+  providers' keys stay in the gateway.
+- **Routes.** The model name an application sends is a route name. The settings file maps
+  each route to an ordered list of providers and models, so a model is changed in one
+  place.
+- **Fallback.** When a provider fails or does not answer in time, the next one on the
+  route's list is tried.
+- **Rate limit.** Each application is held to a number of requests per second.
+- **Cache.** A route can cache answers for a set time, so a repeated request is answered
+  without calling a provider.
+- **Usage records.** Every call writes one record: the application, the model, the
+  provider, the token counts and how the call ended.
+
+It does not stream, and it speaks only the OpenAI chat format to providers. The full list
+of what is left out is in the
+["Not built" table of `docs/SPEC.md`](docs/SPEC.md#not-built-and-where-each-attaches).
+
 ## How it works
 
 ![The path of one request through the gateway](docs/images/architecture.svg)
