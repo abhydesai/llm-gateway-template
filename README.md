@@ -120,6 +120,14 @@ What the template leaves out, such as streaming and a provider with another wire
 format, is listed with where each would attach in the
 ["Not built" table of `docs/SPEC.md`](docs/SPEC.md#not-built-and-where-each-attaches).
 
+## At scale
+
+The gateway runs as one process and keeps the rate limit and the cache in its memory, so
+the first break comes with a second copy, at any load: each copy gives a caller its own
+rate limit, and each keeps its own cache. The breaks that follow, as callers, requests
+and copies grow, are listed in order with their fix and where it attaches in
+["At scale" in `docs/SPEC.md`](docs/SPEC.md#at-scale-what-breaks-first-and-where-the-fix-attaches).
+
 ## Change the template
 
 `npm run check` runs the formatter check, the linter, the type checker, the secrets
