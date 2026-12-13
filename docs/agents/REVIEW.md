@@ -13,7 +13,7 @@ review calls paid model APIs, so ask the person before each run.
 From the `ai-code-review` folder:
 
 ```
-uv run ai-code-review run --checkout <this project's folder> --base main --out <this project's folder>/ai-code-review-findings.json
+uv run ai-code-review run --checkout <this project's folder> --base main --pull-request <its number> --out <this project's folder>/ai-code-review-findings.json
 uv run ai-code-review gate --checkout <this project's folder> --findings <this project's folder>/ai-code-review-findings.json
 ```
 
@@ -28,3 +28,12 @@ PASS or FAIL with the reasons.
 Fix every `critical`, run `npm run check` again, and run both commands again with the same
 findings file, until `gate` prints PASS. If the review did not complete, or `gate` fails
 on the round cap, stop and tell the person. Then follow `docs/agents/IMPROVE.md`.
+
+When a `suggestion` is taken into the code, record it by its id from the findings file:
+
+```
+uv run ai-code-review taken --checkout <this project's folder> <finding id>...
+```
+
+Without records of the reviews, which the tool's `README.md` describes, the command says
+so and records nothing.
