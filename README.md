@@ -1,6 +1,6 @@
 # LLM gateway template
 
-A small LLM gateway to start from: one HTTP endpoint that a team's applications call
+A template for an LLM gateway: one HTTP endpoint that a team's applications call
 instead of calling model providers directly.
 
 It is a template, not a finished product. It builds the least that makes a gateway work,
