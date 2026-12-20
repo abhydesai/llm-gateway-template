@@ -3,9 +3,9 @@
 A template for an LLM gateway: one HTTP endpoint that a team's applications call
 instead of calling model providers directly.
 
-It is a template, not a finished product. It builds the least that makes a gateway work,
-puts each part that differs between uses behind a swap point, and lists what it leaves out
-and where each would attach.
+As a template, it builds the least that makes a gateway work, puts each part that
+differs between uses behind a swap point, and lists what it leaves out and where each
+would attach.
 
 ## What it does
 
